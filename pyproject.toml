@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ovos-PHAL-plugin-peers"
-version = "0.0.1a7"
+version = "0.0.1a8"
 description = "OpenVoiceOS PHAL plugin: devices that each think for themselves but borrow from each other what they can't do - the home's lights, a MIDI keyboard - over the LAN only, between your own devices"
 readme = "README.md"
 license = {text = "Apache-2.0"}

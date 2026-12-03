@@ -49,6 +49,7 @@ import base64
 import json
 import sys
 import threading
+import time
 import uuid
 from importlib import metadata
 from pathlib import Path
@@ -69,6 +70,9 @@ DEFAULTS = {"enabled": True, "offer": [], "offer_groups": {}, "custom_offers": [
             "interval": 30, "timeout": 5}
 #: seconds between looks while a connection is being set up
 FAST = 2
+#: how long a local plugin may take to answer the probe, and how often to ask again (s)
+PROBE = 1.5
+REPROBE = 300
 
 
 def state_dir() -> Path:
@@ -108,6 +112,8 @@ class PeersPlugin(PHALPlugin):
         self.stopping = threading.Event()
         self._timer = None
         self.state = self._load("state.json") or {}
+        self._local = {}                        # ns -> answered here (probe)
+        self._probed = -1e9
         mine = self._mine_state()
         # one id for the device in every group: sync's, so My Emkay and peers agree
         device = mine.get("device") or self.state.get("device") or uuid.uuid4().hex[:12]
@@ -118,7 +124,8 @@ class PeersPlugin(PHALPlugin):
             from ovos_config import Configuration
             config = Configuration().get("PHAL", {}).get(NAME, {})
         super().__init__(bus=bus, name=NAME, config=dict(DEFAULTS, **config))
-        self.exchange = Exchange(self.bus, device, mine.get("name") or self.state.get("name") or default_name(),
+        name = (mine.get("secret") and mine.get("name")) or self.state.get("name") or mine.get("name") or default_name()
+        self.exchange = Exchange(self.bus, device, name,
                                  kind="browser" if sys.platform == "emscripten" else "ovos",
                                  offers=self._offers(), timeout=float(self.config["timeout"]),
                                  borrow=self._borrow, allowed=self._allowed,
@@ -217,9 +224,8 @@ class PeersPlugin(PHALPlugin):
             return set(permits[offer["ns"]])
         return set(offer["groups"]) - {"admin"}           # the house never gets admin by default
 
-    def _has_locally(self, ns) -> bool:
-        """True when a plugin installed here answers ns itself (a device with
-        ovos-PHAL-plugin-home has its own home and borrows none)."""
+    def _installed(self, ns) -> bool:
+        """Is the plugin that answers ns installed (and not turned off) here?"""
         plugin = (O.PRESETS.get(ns) or {}).get("plugin")
         if not plugin:
             return False
@@ -233,6 +239,35 @@ class PeersPlugin(PHALPlugin):
             return any(ep.name == plugin for ep in metadata.entry_points(group="opm.phal"))
         except Exception:
             return False
+
+    def _has_locally(self, ns) -> bool:
+        """True when something here answers ns itself (a device running
+        ovos-PHAL-plugin-home has its own home and borrows none). Installed is
+        not enough - ovos-skill-home brings the home's package along, also to
+        an Emkay in a browser, where it never runs - so it is asked (probe)."""
+        return self._local.get(ns, False)
+
+    def probe(self) -> bool:
+        """Ask the bus, for each preset whose plugin is installed here, whether
+        it answers locally: its first "read" request, marked as peers' own so
+        peers never forwards it. True if what is here changed."""
+        changed = False
+        for ns, preset in O.PRESETS.items():
+            if ns in self.exchange.offers:
+                continue                        # lent from here: here by definition
+            here = False
+            if self._installed(ns):
+                ask = (preset["requests"].get("read") or [None])[0]
+                if ask:
+                    answer = self.bus.wait_for_response(Message(ask, {}, {"peers": {"probe": True}}),
+                                                        ask + ".response", timeout=PROBE)
+                    here = answer is not None
+            if self._local.get(ns) != here:
+                self._local[ns] = here
+                changed = True
+        if changed:
+            self.exchange.recompute()
+        return changed
 
     def _changed(self):
         self.bus.emit(Message("ovos.peers.changed", self.exchange.status()))
@@ -271,6 +306,9 @@ class PeersPlugin(PHALPlugin):
 
     def look(self) -> bool:
         """Look at every group once; True while a connection is being set up."""
+        if time.monotonic() - self._probed > REPROBE:
+            self._probed = time.monotonic()
+            self.probe()
         busy = False
         for r in list(self._rendezvous().values()):
             busy = r.tick() or busy
@@ -516,9 +554,10 @@ class PeersPlugin(PHALPlugin):
             return self._answer(message, {"error": "peers.err.storage", "detail": str(e)[:300]})
         except (ValueError, KeyError, TypeError):
             return self._answer(message, {"error": "peers.err.code"})
-        if name and not self._mine_state().get("name"):
+        mine = self._mine_state()
+        if name and not (mine.get("secret") and mine.get("name")):
             # the name it was given where it joined (the house page): what the
-            # house calls it - unless My Emkay has named it already
+            # house calls it - unless this device is in a My Emkay, named there
             self.rename(name)
         self._answer(message, self.status())
 

@@ -231,3 +231,28 @@ def test_joining_with_the_houses_pairing_link(make, storage, monkeypatch):
         status_code = 410
     monkeypatch.setattr(requests, "post", lambda *a, **k: Used())
     assert ask(tab.bus, "ovos.peers.house.join", {"code": "http://house.local/#t=abc123"}).data["error"] == "peers.err.link"
+
+
+def test_the_home_package_installed_but_not_running_still_borrows(make, storage):
+    """An Emkay has ovos-PHAL-plugin-home's package (ovos-skill-home brings
+    it) but no home runs there: it must borrow the house's."""
+    pi = make("Pi", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Tablet", "b-tab")
+    tab._installed = lambda ns: True
+    FakeHome(pi.bus)
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    settle(pi, tab)
+    assert tab.exchange.borrowed == {"ovos.home": "a-pi"}
+    assert ask(tab.bus, "ovos.home.set", {"set": {"on": False}}).data["ok"] is True
+
+
+def test_a_home_that_runs_here_is_not_borrowed(make, storage):
+    pi = make("Pi", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Tablet", "b-tab")
+    tab._installed = lambda ns: True
+    FakeHome(tab.bus)                              # its own home answers
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    settle(pi, tab)
+    assert tab.exchange.borrowed == {}
