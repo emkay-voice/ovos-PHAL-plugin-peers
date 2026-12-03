@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ovos-PHAL-plugin-peers"
-version = "0.0.1a3"
+version = "0.0.1a4"
 description = "OpenVoiceOS PHAL plugin: devices that each think for themselves but borrow from each other what they can't do - the home's lights, a MIDI keyboard - over the LAN only, between your own devices"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -30,8 +30,10 @@ dependencies = [
 # a normal OVOS connects with aiortc; in a browser (Emkay) the browser's own
 # WebRTC is used, so nothing is needed there
 # (ovos-bus-client keeps pyee < 13, which only aiortc 1.10 accepts; its DTLS
-# hangs with pyOpenSSL 25 - hence the pin; newer aiortc doesn't use pyOpenSSL)
-webrtc = ["aiortc>=1.10,<1.11", "av>=12,<14", "pyopenssl<25"]
+# hangs with pyOpenSSL 25 - hence the pin; newer aiortc doesn't use pyOpenSSL.
+# cryptography < 45 is what pyOpenSSL 24 asks anyway: said here so pip finds
+# it at once next to many other packages instead of backtracking too deep)
+webrtc = ["aiortc>=1.10,<1.11", "av>=12,<14", "pyopenssl>=24.3,<25", "cryptography>=41,<45"]
 test = ["pytest"]
 
 [project.urls]
