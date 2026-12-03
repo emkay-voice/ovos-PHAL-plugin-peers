@@ -72,13 +72,15 @@ ovos.peers.form             {} -> the house's storage for the panel's forms, nev
 
 ## The control panel page
 
-**Shared between devices**, in the Device group of
+**The house**, in the everyday part of the menu of
 [ovos-control-panel](https://github.com/OpenVoiceOS/ovos-control-panel)
 (`controlpanel.json`, in every Emkay language – the words are in
-`tools/translations.py`): the devices and whether they're connected, what this
-device lends and what the others may do with it, what it borrows and from
-whom, what each device in the house may do here, the house's QR code, joining
-and starting the house, and a *Try it* button.
+`tools/translations.py`). On top, what most people need: whether this device
+is in the house, *Try it*, joining with a link or code (only while it isn't
+in one), and the other devices. The rest is folded away under **Advanced**:
+the QR code to add another device, what this device lends and what the others
+may do with it, what it borrows, starting a house, and the settings. A panel
+that doesn't know the fold yet shows it all as one page.
 
 ## Configuration
 

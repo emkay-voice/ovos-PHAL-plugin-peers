@@ -78,4 +78,17 @@ def test_the_form_never_shows_a_token(make):  # noqa: F811
     d = make("d", "a-d")
     d.state["house"] = {"secret": "x", "storage": {"type": "github", "repo": "anna/x", "token": "github_pat_secret"}}
     form = ask(d.bus, "ovos.peers.form").data
-    assert form == {"type": "github", "repo": "anna/x"}
+    assert form == {"type": "github", "repo": "anna/x", "joined": True}
+
+
+def test_join_and_start_are_only_shown_outside_a_house(make):  # noqa: F811
+    forms = [b for b in PAGE["blocks"] if b["type"] == "form" and b.get("show")]
+    assert {b["save"]["send"] for b in forms} == {"ovos.peers.house.join", "ovos.peers.house.setup"}
+    assert all(b["show"] == "!joined" for b in forms)
+    assert ask(make("d", "a-d").bus, "ovos.peers.form").data["joined"] is False
+
+
+def test_the_simple_part_on_top():
+    top = [b for b in PAGE["blocks"] if not b.get("advanced")]
+    assert [b["type"] for b in top] == ["text", "status", "form", "list"]
+    assert PAGE["group"] == "everyday"

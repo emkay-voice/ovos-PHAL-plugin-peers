@@ -490,6 +490,8 @@ class PeersPlugin(PHALPlugin):
         storage = dict((self.state.get("house") or {}).get("storage") or {"type": "github"})
         for key in getattr(known_backends().get(storage.get("type")), "SECRET", ()):
             storage.pop(key, None)
+        # the forms to join or start a house are only shown while not in one
+        storage["joined"] = bool((self.state.get("house") or {}).get("secret"))
         self._answer(message, storage)
 
     def handle_reload(self, message):
