@@ -113,6 +113,8 @@ class PeersPlugin(PHALPlugin):
         self._timer = None
         self.state = self._load("state.json") or {}
         self._local = {}                        # ns -> answered here (probe)
+        # before the exchange: its changes may start a look at once
+        self.groups = {}                       # "mine"/"house" -> Rendezvous
         self._probed = -1e9
         mine = self._mine_state()
         # one id for the device in every group: sync's, so My Emkay and peers agree
@@ -136,7 +138,6 @@ class PeersPlugin(PHALPlugin):
         self.connector = connector
         if connector is not None:
             connector.on_link = self.exchange.add_link
-        self.groups = {}                       # "mine"/"house" -> Rendezvous
         self.handlers = [("ovos.peers.get", self.handle_get),
                          ("ovos.peers.offer.update", self.handle_offer),
                          ("ovos.peers.borrow.update", self.handle_borrow),
