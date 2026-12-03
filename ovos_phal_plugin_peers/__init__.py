@@ -23,7 +23,11 @@ business and never forwarded:
     ovos.peers.borrow.update    {"ns", "borrow": bool, "from"?}   what it borrows, from whom
     ovos.peers.permit           {"device", "ns", "groups"}        what a device in the house may do here
     ovos.peers.house.setup      {"type", ...storage}              start the house here
-    ovos.peers.house.pair       {} -> {"code"}   the code another device joins the house with (a QR)
+    ovos.peers.house.pair       {"host"?} -> {"code"}   the code another device joins the house with
+                                (a QR). A device that serves its own way in can
+                                answer this itself with a link instead (Emkay Home
+                                does: the code is then an http(s) address, and the
+                                panel offers it as a link too - for a PC with no camera)
     ovos.peers.house.join       {"code", "name"?}  (name: what the house calls this device)
     ovos.peers.house.leave      {}
 

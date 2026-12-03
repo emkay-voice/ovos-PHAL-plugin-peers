@@ -92,8 +92,9 @@
    "type": "qr",
    "heading": "peers.add.title",
    "text": "peers.add.intro",
-   "action": {"label": "peers.add.button", "send": "ovos.peers.house.pair"},
+   "action": {"label": "peers.add.button", "send": "ovos.peers.house.pair", "host": true},
    "field": "code",
+   "link": true,
    "note": "peers.add.note"
   },
   {
