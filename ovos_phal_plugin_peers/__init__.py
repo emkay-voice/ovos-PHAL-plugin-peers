@@ -1,0 +1,398 @@
+"""ovos-PHAL-plugin-peers: devices that each think for themselves, but borrow
+from each other what they can't do themselves.
+
+The Emkay on the bedroom tablet runs in a browser and can't reach the IKEA
+hub; the Raspberry Pi by the router can. The Pi *offers* the home, the tablet
+*borrows* it, and "turn off the light in the living room" works on the
+tablet - with only the command and its answer crossing. What is heard and
+said never leaves a device. See SPEC.md.
+
+Two kinds of group, and a device can be in one of each:
+
+- **My devices**: the group of ovos-PHAL-plugin-sync ("My Emkay"), one
+  person's devices. Peers reads it from sync; nothing to set up here.
+- **The house**: everybody's devices in one home, sharing only offers. Its
+  own secret and storage, set up and joined here.
+
+On the bus (answers are ``<type>.response``); all of it is this device's own
+business and never forwarded:
+
+    ovos.peers.get              {} -> devices, what this device offers and borrows
+    ovos.peers.changed          (sent) a device came, went, or lends something else
+    ovos.peers.offer.update     {"ns", "offer": bool, "groups"?}  what this device lends
+    ovos.peers.borrow.update    {"ns", "borrow": bool, "from"?}   what it borrows, from whom
+    ovos.peers.permit           {"device", "ns", "groups"}        what a device in the house may do here
+    ovos.peers.house.setup      {"type", ...storage}              start the house here
+    ovos.peers.house.pair       {} -> {"code"}   the code another device joins the house with (a QR)
+    ovos.peers.house.join       {"code"}
+    ovos.peers.house.leave      {}
+
+Configuration, in mycroft.conf under PHAL.ovos-PHAL-plugin-peers:
+
+    offer           []: presets ("ovos.home") or names of custom_offers this device lends
+    offer_groups    {ns: ["read", "control"]}: what the others may do with it
+    custom_offers   [{"ns", "title", "requests": {group: [types]}, "events": [types]}]
+    borrow          {ns: {"enabled": true, "from": device id or null}}
+    interval        30: seconds between looks at the groups' storage
+    timeout         5: seconds a request may take on the lending device
+
+What is changed with the messages above is kept in this device's own state
+and wins over mycroft.conf.
+"""
+import base64
+import json
+import sys
+import threading
+import uuid
+from importlib import metadata
+from pathlib import Path
+
+from ovos_bus_client.message import Message
+from ovos_plugin_manager.templates.phal import PHALPlugin, PHALValidator
+from ovos_utils.log import LOG
+from ovos_phal_plugin_sync import crypto
+from ovos_phal_plugin_sync.backends import BackendError, known as known_backends, make as make_backend
+
+from ovos_phal_plugin_peers import offers as O
+from ovos_phal_plugin_peers.exchange import Exchange
+from ovos_phal_plugin_peers.rendezvous import Rendezvous, peers_secret
+
+NAME = "ovos-PHAL-plugin-peers"
+CODE_PREFIX = "OVOS-PEERS-HOUSE-1:"
+DEFAULTS = {"enabled": True, "offer": [], "offer_groups": {}, "custom_offers": [], "borrow": {},
+            "interval": 30, "timeout": 5}
+#: seconds between looks while a connection is being set up
+FAST = 2
+
+
+def state_dir() -> Path:
+    from ovos_utils.xdg_utils import xdg_state_home
+    return Path(xdg_state_home()) / "ovos-peers"
+
+
+def sync_state() -> Path:
+    from ovos_utils.xdg_utils import xdg_state_home
+    return Path(xdg_state_home()) / "ovos-sync" / "state.json"
+
+
+def default_name() -> str:
+    import platform
+    node = (platform.node() or "").split(".")[0]
+    return node[:40] if node and node not in ("localhost", "emscripten") else "This device"
+
+
+class PeersValidator(PHALValidator):
+    @staticmethod
+    def validate(config=None):
+        return (config or {}).get("enabled", True) is not False
+
+
+class PeersPlugin(PHALPlugin):
+    validator = PeersValidator
+
+    def __init__(self, bus=None, config=None, state=None, sync_file=None, connector=None, auto=True):
+        self._auto = auto                       # False in tests: no timers, look() by hand
+        self.dir = Path(state) if state else state_dir()
+        self.sync_file = Path(sync_file) if sync_file else sync_state()
+        self.lock = threading.RLock()
+        self.stopping = threading.Event()
+        self._timer = None
+        self.state = self._load("state.json") or {}
+        mine = self._mine_state()
+        # one id for the device in every group: sync's, so My Emkay and peers agree
+        device = mine.get("device") or self.state.get("device") or uuid.uuid4().hex[:12]
+        if self.state.get("device") != device:
+            self.state["device"] = device
+            self._save("state.json", self.state)
+        if config is None:
+            from ovos_config import Configuration
+            config = Configuration().get("PHAL", {}).get(NAME, {})
+        super().__init__(bus=bus, name=NAME, config=dict(DEFAULTS, **config))
+        self.exchange = Exchange(self.bus, device, mine.get("name") or self.state.get("name") or default_name(),
+                                 kind="browser" if sys.platform == "emscripten" else "ovos",
+                                 offers=self._offers(), timeout=float(self.config["timeout"]),
+                                 borrow=self._borrow, allowed=self._allowed,
+                                 has_locally=self._has_locally, changed=self._changed)
+        if connector is None and auto:
+            from ovos_phal_plugin_peers import webrtc
+            connector = webrtc.make()
+        self.connector = connector
+        if connector is not None:
+            connector.on_link = self.exchange.add_link
+        self.groups = {}                       # "mine"/"house" -> Rendezvous
+        self.handlers = [("ovos.peers.get", self.handle_get),
+                         ("ovos.peers.offer.update", self.handle_offer),
+                         ("ovos.peers.borrow.update", self.handle_borrow),
+                         ("ovos.peers.permit", self.handle_permit),
+                         ("ovos.peers.house.setup", self.handle_house_setup),
+                         ("ovos.peers.house.pair", self.handle_house_pair),
+                         ("ovos.peers.house.join", self.handle_house_join),
+                         ("ovos.peers.house.leave", self.handle_house_leave)]
+        for topic, handler in self.handlers:
+            self.bus.on(topic, handler)
+
+    # -- files of this device -------------------------------------------------
+
+    def _load(self, name):
+        try:
+            return json.loads((self.dir / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def _save(self, name, data):
+        self.dir.mkdir(parents=True, exist_ok=True)
+        tmp = self.dir / f".{name}.tmp"
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(self.dir / name)
+        try:
+            (self.dir / name).chmod(0o600)      # it holds the house's secret
+        except OSError:
+            pass
+
+    def _mine_state(self) -> dict:
+        """My Emkay's group, as ovos-PHAL-plugin-sync keeps it on this device."""
+        try:
+            return json.loads(self.sync_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    # -- what is lent, borrowed and allowed -----------------------------------
+
+    def _offers(self) -> dict:
+        custom = {o.get("ns"): o for o in self.config.get("custom_offers") or [] if isinstance(o, dict)}
+        names = list(self.config.get("offer") or [])
+        for ns, on in (self.state.get("offer") or {}).items():
+            if on and ns not in names:
+                names.append(ns)
+            elif not on and ns in names:
+                names.remove(ns)
+        groups = dict(self.config.get("offer_groups") or {}, **(self.state.get("offer_groups") or {}))
+        result = {}
+        for ns in names:
+            offer = custom.get(ns) or O.PRESETS.get(ns)
+            if offer and ns in groups:
+                offer = dict(offer, groups=groups[ns])
+            offer = O.clean(offer)
+            if offer:
+                result[offer["ns"]] = offer
+        return result
+
+    def _borrow(self, ns) -> dict:
+        cfg = dict((self.config.get("borrow") or {}).get(ns) or {})
+        cfg.update((self.state.get("borrow") or {}).get(ns) or {})
+        return cfg
+
+    def _allowed(self, device, offer) -> set:
+        info = self.exchange.known.get(device)
+        if not info:
+            return set()
+        if info.get("group") == "mine":
+            return set(offer["groups"])
+        permits = (self.state.get("permits") or {}).get(device) or {}
+        if offer["ns"] in permits:
+            return set(permits[offer["ns"]])
+        return set(offer["groups"]) - {"admin"}           # the house never gets admin by default
+
+    def _has_locally(self, ns) -> bool:
+        """True when a plugin installed here answers ns itself (a device with
+        ovos-PHAL-plugin-home has its own home and borrows none)."""
+        plugin = (O.PRESETS.get(ns) or {}).get("plugin")
+        if not plugin:
+            return False
+        try:
+            from ovos_config import Configuration
+            if (Configuration().get("PHAL", {}).get(plugin) or {}).get("enabled") is False:
+                return False
+        except Exception:
+            pass
+        try:
+            return any(ep.name == plugin for ep in metadata.entry_points(group="opm.phal"))
+        except Exception:
+            return False
+
+    def _changed(self):
+        self.bus.emit(Message("ovos.peers.changed", self.exchange.status()))
+
+    # -- groups ----------------------------------------------------------------
+
+    def _claim(self, device, group) -> bool:
+        """A device in both groups is connected to through My devices."""
+        if group == "house" and "mine" in self.groups:
+            return self.exchange.known.get(device, {}).get("group") != "mine"
+        return True
+
+    def _rendezvous(self):
+        """The groups this device is in now (My Emkay may be joined or left in
+        sync at any time)."""
+        wanted = {}
+        mine = self._mine_state()
+        if mine.get("secret") and mine.get("storage"):
+            wanted["mine"] = (mine["secret"], mine["storage"])
+        house = self.state.get("house") or {}
+        if house.get("secret") and house.get("storage"):
+            wanted["house"] = (house["secret"], house["storage"])
+        for group in list(self.groups):
+            r = self.groups[group]
+            if group not in wanted or (r.storage, r.secret) != (wanted[group][1], peers_secret(wanted[group][0])):
+                del self.groups[group]
+        for group, (secret, storage) in wanted.items():
+            if group not in self.groups:
+                try:
+                    self.groups[group] = Rendezvous(group, secret, storage, self.exchange, self.connector,
+                                                    online=max(4 * float(self.config["interval"]), 60),
+                                                    claim=self._claim)
+                except BackendError as e:
+                    LOG.warning(f"{NAME}: the {group} group's storage: {e}")
+        return self.groups
+
+    def look(self) -> bool:
+        """Look at every group once; True while a connection is being set up."""
+        busy = False
+        for r in list(self._rendezvous().values()):
+            busy = r.tick() or busy
+        return busy
+
+    def run(self):
+        """The template starts this as a thread; it only plans the first look.
+        The looks are timers, so it also runs where there are no threads
+        (Emkay in a browser)."""
+        if self._auto:
+            self._plan(1)
+
+    def _plan(self, seconds):
+        if self.stopping.is_set():
+            return
+        if self._timer is not None:
+            self._timer.cancel()
+        self._timer = threading.Timer(seconds, self._look)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _look(self):
+        busy = False
+        try:
+            busy = self.look()
+        except Exception as e:
+            LOG.error(f"{NAME}: {e}")
+        self._plan(FAST if busy else float(self.config["interval"]))
+
+    def shutdown(self):
+        self.stopping.set()
+        if self._timer is not None:
+            self._timer.cancel()
+        self.exchange.close()
+        if self.connector is not None:
+            self.connector.close()
+        super().shutdown()
+
+    # -- the bus ---------------------------------------------------------------
+
+    def _answer(self, message, data):
+        self.bus.emit(message.response(data))
+
+    def status(self) -> dict:
+        s = self.exchange.status()
+        s["groups"] = {g: {"storage": self._describe(r), "problem": r.problem} for g, r in self.groups.items()}
+        s["house"] = bool((self.state.get("house") or {}).get("secret"))
+        s["connects"] = self.connector is not None
+        return s
+
+    @staticmethod
+    def _describe(r):
+        try:
+            return r.backend.describe()
+        except Exception:
+            return r.storage.get("type", "")
+
+    def handle_get(self, message):
+        self._answer(message, self.status())
+
+    def _set_state(self, key, ns, value):
+        with self.lock:
+            self.state.setdefault(key, {})[ns] = value
+            self._save("state.json", self.state)
+
+    def handle_offer(self, message):
+        ns = message.data.get("ns", "")
+        if ns not in O.PRESETS and ns not in {o.get("ns") for o in self.config.get("custom_offers") or []}:
+            return self._answer(message, {"error": "peers.err.unknown_offer"})
+        self._set_state("offer", ns, bool(message.data.get("offer", True)))
+        if "groups" in message.data:
+            self._set_state("offer_groups", ns, [g for g in message.data["groups"] if g in O.GROUPS])
+        self.exchange.set_offers(self._offers())
+        self._answer(message, self.status())
+
+    def handle_borrow(self, message):
+        ns = message.data.get("ns", "")
+        self._set_state("borrow", ns, {"enabled": bool(message.data.get("borrow", True)),
+                                       "from": message.data.get("from") or None})
+        self.exchange.recompute()
+        self._answer(message, self.status())
+
+    def handle_permit(self, message):
+        device, ns = message.data.get("device", ""), message.data.get("ns", "")
+        groups = [g for g in message.data.get("groups") or [] if g in O.GROUPS]
+        with self.lock:
+            self.state.setdefault("permits", {}).setdefault(device, {})[ns] = groups
+            self._save("state.json", self.state)
+        self._answer(message, self.status())
+
+    # -- the house -------------------------------------------------------------
+
+    def _storage_from(self, data: dict) -> dict:
+        cls = known_backends().get(data.get("type", ""))
+        if cls is None:
+            raise BackendError("unknown storage")
+        return {"type": data["type"], **{k: str(data.get(k) or "").strip() for k in cls.FIELDS}}
+
+    def _use_house(self, secret, storage):
+        make_backend(storage, crypto.group_id(peers_secret(secret))).list()     # it answers
+        with self.lock:
+            self.state["house"] = {"secret": secret, "storage": storage}
+            self._save("state.json", self.state)
+        if self._auto:
+            self._plan(0.1)
+
+    def handle_house_setup(self, message):
+        try:
+            self._use_house(crypto.new_secret(), self._storage_from(message.data))
+        except BackendError as e:
+            return self._answer(message, {"error": "peers.err.storage", "detail": str(e)[:300]})
+        self._answer(message, self.status())
+
+    def house_code(self) -> str:
+        house = self.state["house"]
+        raw = json.dumps({"s": house["secret"], "st": house["storage"]}, separators=(",", ":"))
+        return CODE_PREFIX + base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+    def handle_house_pair(self, message):
+        if not (self.state.get("house") or {}).get("secret"):
+            return self._answer(message, {"error": "peers.err.no_house"})
+        self._answer(message, {"code": self.house_code()})
+
+    def handle_house_join(self, message):
+        code = "".join((message.data.get("code") or "").split())
+        try:
+            if not code.startswith(CODE_PREFIX):
+                raise ValueError
+            body = code[len(CODE_PREFIX):]
+            raw = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+            self._use_house(raw["s"], raw["st"])
+        except BackendError as e:
+            return self._answer(message, {"error": "peers.err.storage", "detail": str(e)[:300]})
+        except (ValueError, KeyError, TypeError):
+            return self._answer(message, {"error": "peers.err.code"})
+        self._answer(message, self.status())
+
+    def handle_house_leave(self, message):
+        r = self.groups.pop("house", None)
+        if r:
+            r.leave()
+        with self.lock:
+            self.state.pop("house", None)
+            self.state.pop("permits", None)
+            self._save("state.json", self.state)
+        for device, info in list(self.exchange.known.items()):
+            if info.get("group") == "house":
+                self.exchange.forget(device)
+        self._answer(message, self.status())

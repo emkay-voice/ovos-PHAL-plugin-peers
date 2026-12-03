@@ -1,0 +1,102 @@
+# ovos-PHAL-plugin-peers
+
+Several OpenVoiceOS devices that each **think for themselves**, but **borrow
+from each other** what they can't do themselves – over the LAN only, between
+devices that belong together.
+
+> **Status: first proposal (alpha).** Forwarding, the house, My devices
+> through [ovos-PHAL-plugin-sync](https://github.com/emkay-voice/ovos-PHAL-plugin-sync),
+> and WebRTC on a normal OVOS work and are tested. Emkay in a browser (its
+> own connector) and a control-panel page come next. See [SPEC.md](SPEC.md)
+> for the whole design and what is still open. The name is a working name.
+
+Made for [Emkay](https://github.com/emkay-voice/emkay) and
+[Emkay Home](https://github.com/emkay-voice/emkay-home), and works with any
+OpenVoiceOS: it is a plain PHAL plugin that talks on the bus.
+
+## The idea
+
+The Emkay on the bedroom tablet runs in a browser. It hears, understands and
+answers by itself – but a browser can't reach the IKEA hub on the LAN. The
+Raspberry Pi by the router can. With peers, the Pi **lends** the home, the
+tablet **borrows** it, and *"turn off the light in the living room"* works on
+the tablet.
+
+- **Not a brain somewhere else.** Every device keeps its own listener, speech,
+  intents, skills and voice. Only the command and its answer cross – what is
+  heard and said never leaves the device. That is the difference from HiveMind.
+- **Nothing changes for skills.** `ovos-skill-home` sends `ovos.home.set` and
+  gets `ovos.home.set.response` as always; it doesn't know the home is on the Pi.
+  The room the request was said in (`site_id`) comes along.
+- **Only what is lent crosses.** A device lends namespaces of bus messages
+  (`ovos.home`), grouped as *read*, *control* and *admin*. What is heard and
+  said, audio, configuration and installing can never be lent.
+- **The lender decides** what it lends and to whom.
+- **On the LAN only.** WebRTC data channels, encrypted, with **no STUN server
+  and no relay** – nobody outside the house learns that the devices meet.
+  The devices exchange their connection offers through sealed files in the
+  group's storage, so only the group can connect.
+- **When the lender is away**, peers answers for it (`peer_unavailable`, with
+  the device's name), so the skill can say which device isn't answering.
+
+## Two kinds of group
+
+- **My devices** – the group from ovos-PHAL-plugin-sync ("My Emkay"): one
+  person's devices. Nothing to set up here; peers uses sync's group.
+- **The house** – everybody's devices in one home, sharing **only** what is
+  lent. Its own secret and storage: the Pi lending the lights never holds
+  anyone's My Emkay secret, and family members never see each other's.
+
+A device can be in one of each, and looks in My devices first.
+
+## On the bus
+
+```
+ovos.peers.get              {} -> devices, what this device lends and borrows
+ovos.peers.changed          (sent) a device came, went, or lends something else
+ovos.peers.offer.update     {"ns", "offer": bool, "groups"?}   what this device lends
+ovos.peers.borrow.update    {"ns", "borrow": bool, "from"?}    what it borrows, and from whom
+ovos.peers.permit           {"device", "ns", "groups"}         what a device in the house may do here
+ovos.peers.house.setup      {"type", ...storage}               start the house here
+ovos.peers.house.pair       {} -> {"code"}                     the code to join the house (show it as a QR)
+ovos.peers.house.join       {"code"}
+ovos.peers.house.leave      {}
+```
+
+## Configuration
+
+In mycroft.conf under `PHAL.ovos-PHAL-plugin-peers`:
+
+| key | default | |
+|---|---|---|
+| `offer` | `[]` | what this device lends: presets (`"ovos.home"`) or the `ns` of a custom offer |
+| `offer_groups` | preset's | `{"ovos.home": ["read", "control"]}`: what the others may do with it |
+| `custom_offers` | `[]` | `{"ns", "title", "requests": {"read": [...], "control": [...]}, "events": [...]}` |
+| `borrow` | all | `{"ovos.home": {"enabled": true, "from": null}}` |
+| `interval` | `30` | seconds between looks at the groups' storage (2 while connecting) |
+| `timeout` | `5` | seconds a request may take on the lending device |
+
+Emkay Home with the home lends it with `"offer": ["ovos.home"]`. A device
+with `ovos-PHAL-plugin-home` installed has its own home and borrows none.
+
+The house's secret is kept in the plugin's own state file
+(`~/.local/state/ovos-peers/state.json`, readable only by the user), never in
+mycroft.conf.
+
+## Install
+
+```
+pip install "ovos-PHAL-plugin-peers[webrtc]"     # a normal OVOS: connects with aiortc
+pip install ovos-PHAL-plugin-peers               # Emkay in a browser brings its own connector
+```
+
+## Try it
+
+```
+pip install -e ".[webrtc,test]"
+pytest tests      # includes two devices connecting over real WebRTC, meeting only through a folder
+```
+
+## License
+
+Apache-2.0. Made by [emkay-voice](https://github.com/emkay-voice), maintained by Andreas Lorensen.

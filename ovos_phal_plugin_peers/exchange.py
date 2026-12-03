@@ -1,0 +1,344 @@
+"""Lending and borrowing on the bus, over links to other devices.
+
+This is all of peers that skills notice, and none of how devices find each
+other or connect (that is rendezvous.py and the connectors): give it links,
+and it forwards.
+
+Borrowing: for every namespace another device offers and this one doesn't
+have itself, the request types are taken off the local bus, sent to the
+lender, and the answer put back on the local bus as the reply to the
+original message - with the original context, so the skill that asked gets
+it as from a local plugin. When the lender can't be reached, peers answers
+itself (``peer_unavailable``, ``peer_timeout``, ``not_allowed``).
+
+Lending: a request from a device is put on the local bus with its context
+(``site_id`` and all) plus ``context.peers = {"from", "request"}``, and the
+first ``<type>.response`` carrying that request id goes back. The offered
+namespace's events go to the devices that borrow it. A message with
+``context.peers`` came from a peer and is never sent on again.
+"""
+import threading
+import uuid
+
+from ovos_bus_client.message import Message
+from ovos_utils.log import LOG
+
+from ovos_phal_plugin_peers import offers as O
+from ovos_phal_plugin_peers.link import pack, unpack
+
+NAME = "ovos-PHAL-plugin-peers"
+TEXT = {"peer_unavailable": "the device that lends this can't be reached",
+        "peer_timeout": "the device that lends this didn't answer in time",
+        "not_allowed": "this device may not do that there",
+        "not_offered": "that isn't offered there"}
+
+
+class Exchange:
+    def __init__(self, bus, device, name="", kind="ovos", offers=None, timeout=5.0,
+                 borrow=None, allowed=None, has_locally=None, changed=None):
+        """
+        offers      {ns: clean offer} this device lends
+        borrow      (ns) -> {"enabled": bool, "from": device id or None}
+        allowed     (device, offer) -> groups that device may use here
+        has_locally (ns) -> True when something here answers ns (never borrow it)
+        changed     () -> called when devices, links or borrowing changed
+        """
+        self.bus = bus
+        self.device, self.name, self.kind = device, name, kind
+        self.timeout = timeout
+        self.borrow_cfg = borrow or (lambda ns: {"enabled": True, "from": None})
+        self.allowed = allowed or (lambda device, offer: set(offer["groups"]))
+        self.has_locally = has_locally or (lambda ns: False)
+        self.changed = changed or (lambda: None)
+        self.lock = threading.RLock()
+        self.links = {}            # device -> Link
+        self.known = {}            # device -> {"name", "kind", "group", "offers": {ns: offer}}
+        self.wants = {}            # device -> set of ns it borrows from this device
+        self.borrowed = {}         # ns -> lender device
+        self.pending = {}          # request id -> (message, timer, lender)
+        self.serving = {}          # request id -> (link, timer)
+        self.offers = {}
+        self._lend_handlers = []
+        self._borrow_types = set()
+        self.set_offers(offers or {})
+
+    # ---- what this device lends -------------------------------------------
+
+    def set_offers(self, offers: dict):
+        with self.lock:
+            for topic, handler in self._lend_handlers:
+                self.bus.remove(topic, handler)
+            self._lend_handlers = []
+            self.offers = dict(offers)
+            for offer in self.offers.values():
+                for t in O.request_types(offer):
+                    self._lend_handlers.append((t + ".response", self._lender_response))
+                for t in offer["events"]:
+                    self._lend_handlers.append((t, self._lender_event))
+            for topic, handler in self._lend_handlers:
+                self.bus.on(topic, handler)
+        self.recompute()
+        self.hello_all()
+
+    def _lender_request(self, link, frame):
+        msg = unpack(frame.get("message") or {})
+        rid = str(frame.get("id") or "")
+        ns = O.ns_of(msg.msg_type, self.offers)
+        offer = self.offers.get(ns) if ns else None
+        group = O.group_of(offer, msg.msg_type) if offer else None
+        if not rid:
+            return
+        if group is None or O.never(msg.msg_type):
+            link.send("error", id=rid, code="not_offered")
+            return
+        if group not in self.allowed(link.device, offer):
+            LOG.info(f"{NAME}: {self._who(link.device)} may not {msg.msg_type} here")
+            link.send("error", id=rid, code="not_allowed")
+            return
+        timeout = min(max(float(frame.get("timeout_ms") or 0) / 1000, 1.0), 120.0) + 1
+        timer = threading.Timer(timeout, lambda: self.serving.pop(rid, None))
+        timer.daemon = True
+        with self.lock:
+            self.serving[rid] = (link, timer)
+        timer.start()
+        context = dict(msg.context)
+        context["peers"] = {"from": link.device, "request": rid}
+        LOG.info(f"{NAME}: {msg.msg_type} for {self._who(link.device)}")
+        self.bus.emit(Message(msg.msg_type, msg.data, context))
+
+    def _lender_response(self, message):
+        rid = ((message.context or {}).get("peers") or {}).get("request")
+        if not rid:
+            return
+        with self.lock:
+            entry = self.serving.pop(rid, None)
+        if entry:
+            link, timer = entry
+            timer.cancel()
+            link.send("response", id=rid, message={"type": message.msg_type, "data": message.data or {}})
+
+    def _lender_event(self, message):
+        if (message.context or {}).get("peers"):
+            return                                   # came from a peer: never on again
+        ns = O.ns_of(message.msg_type, self.offers)
+        offer = self.offers.get(ns)
+        if not offer:
+            return
+        with self.lock:
+            targets = [link for d, link in self.links.items()
+                       if ns in self.wants.get(d, ()) and "read" in self.allowed(d, offer)]
+        for link in targets:
+            link.send("event", message={"type": message.msg_type, "data": message.data or {}})
+
+    # ---- what this device borrows -----------------------------------------
+
+    def recompute(self):
+        """Which lender for which namespace, and listen for those requests."""
+        with self.lock:
+            offered = {}
+            for d, info in self.known.items():
+                if d == self.device:
+                    continue
+                for ns, offer in info.get("offers", {}).items():
+                    offered.setdefault(ns, []).append(d)
+            new = {}
+            for ns, lenders in offered.items():
+                if ns in self.offers or self.has_locally(ns):
+                    continue
+                cfg = self.borrow_cfg(ns) or {}
+                if cfg.get("enabled", True) is False:
+                    continue
+                # My devices first, then the house
+                order = sorted(lenders, key=lambda d: (self.known[d].get("group") != "mine", d))
+                online = [d for d in order if d in self.links]
+                if cfg.get("from") in lenders:
+                    new[ns] = cfg["from"]
+                elif self.borrowed.get(ns) in online:
+                    new[ns] = self.borrowed[ns]      # don't hop while it works
+                else:
+                    new[ns] = (online or order)[0]
+            types = set()
+            for ns, d in new.items():
+                types.update(O.request_types(self.known[d]["offers"][ns]))
+            for t in self._borrow_types - types:
+                self.bus.remove(t, self._borrower_request)
+            for t in types - self._borrow_types:
+                self.bus.on(t, self._borrower_request)
+            self._borrow_types = types
+            moved = new != self.borrowed
+            self.borrowed = new
+        if moved:
+            self.hello_all()
+            self.changed()
+
+    def _borrower_request(self, message):
+        if (message.context or {}).get("peers"):
+            return
+        with self.lock:
+            ns = O.ns_of(message.msg_type, self.borrowed)
+            lender = self.borrowed.get(ns) if ns else None
+            link = self.links.get(lender)
+        if lender is None:
+            return
+        if link is None:
+            return self._fail(message, "peer_unavailable", lender)
+        rid = uuid.uuid4().hex
+        timer = threading.Timer(self.timeout, self._timed_out, (rid,))
+        timer.daemon = True
+        with self.lock:
+            self.pending[rid] = (message, timer, lender)
+        timer.start()
+        if not link.send("request", id=rid, message=pack(message), timeout_ms=int(self.timeout * 1000)):
+            self._finish(rid, error="peer_unavailable")
+
+    def _timed_out(self, rid):
+        self._finish(rid, error="peer_timeout")
+
+    def _finish(self, rid, answer=None, error=None):
+        with self.lock:
+            entry = self.pending.pop(rid, None)
+        if not entry:
+            return
+        message, timer, lender = entry
+        timer.cancel()
+        if error:
+            return self._fail(message, error, lender)
+        context = {"peers": {"from": lender}}
+        reply = message.reply(answer.get("type") or message.msg_type + ".response", answer.get("data") or {})
+        reply.context.update(context)
+        self.bus.emit(reply)
+
+    def _fail(self, message, code, lender):
+        data = {"ok": False, "error": {"code": code, "message": TEXT.get(code, code),
+                                       "peer": self._who(lender)}}
+        LOG.info(f"{NAME}: {message.msg_type}: {code} ({self._who(lender)})")
+        self.bus.emit(message.reply(message.msg_type + ".response", data))
+
+    def _borrower_event(self, link, frame):
+        msg = unpack(frame.get("message") or {})
+        ns = O.ns_of(msg.msg_type, self.borrowed)
+        if not ns or self.borrowed.get(ns) != link.device:
+            return
+        offer = self.known.get(link.device, {}).get("offers", {}).get(ns)
+        if not offer or msg.msg_type not in offer["events"] or O.never(msg.msg_type):
+            return
+        msg.context = {"peers": {"from": link.device}}
+        self.bus.emit(msg)
+
+    # ---- devices and links ------------------------------------------------
+
+    def learn(self, device, name=None, kind=None, offers=None, group=None):
+        """What is known about a device (from its file, or its hello)."""
+        if device == self.device:
+            return
+        with self.lock:
+            info = self.known.setdefault(device, {"name": device, "kind": "", "group": "", "offers": {}})
+            if name:
+                info["name"] = name
+            if kind:
+                info["kind"] = kind
+            if group:
+                info["group"] = group
+            if offers is not None:
+                cleaned = {}
+                for offer in offers:
+                    c = O.clean(offer)
+                    if c:
+                        cleaned[c["ns"]] = c
+                info["offers"] = cleaned
+        self.recompute()
+
+    def forget(self, device):
+        with self.lock:
+            self.known.pop(device, None)
+            link = self.links.get(device)
+        if link:
+            link.close()
+        self.recompute()
+        self.changed()
+
+    def add_link(self, link):
+        with self.lock:
+            old = self.links.get(link.device)
+            self.links[link.device] = link
+        if old and old is not link:
+            old.on_close = None
+            old.close()
+        link.on_frame = self._frame
+        link.on_close = self._closed
+        self._hello(link)
+        self.recompute()
+        self.changed()
+
+    def _closed(self, link):
+        with self.lock:
+            if self.links.get(link.device) is link:
+                del self.links[link.device]
+            self.wants.pop(link.device, None)
+            lost = [rid for rid, (_, _, d) in self.pending.items() if d == link.device]
+        for rid in lost:
+            self._finish(rid, error="peer_unavailable")
+        self.recompute()
+        self.changed()
+
+    def _hello(self, link):
+        with self.lock:
+            borrowing = sorted(ns for ns, d in self.borrowed.items() if d == link.device)
+            offers = [O.public(o) for o in self.offers.values()]
+        link.send("hello", device=self.device, name=self.name, kind=self.kind,
+                  offers=offers, borrowing=borrowing)
+
+    def hello_all(self):
+        with self.lock:
+            links = list(self.links.values())
+        for link in links:
+            self._hello(link)
+
+    def _frame(self, link, frame):
+        op = frame.get("op")
+        try:
+            if op == "hello":
+                with self.lock:
+                    self.wants[link.device] = set(frame.get("borrowing") or [])
+                self.learn(link.device, frame.get("name"), frame.get("kind"), frame.get("offers") or [])
+            elif op == "request":
+                self._lender_request(link, frame)
+            elif op == "response":
+                with self.lock:
+                    entry = self.pending.get(str(frame.get("id")))
+                if entry and entry[2] == link.device:
+                    self._finish(str(frame.get("id")), answer=frame.get("message") or {})
+            elif op == "error":
+                with self.lock:
+                    entry = self.pending.get(str(frame.get("id")))
+                if entry and entry[2] == link.device:
+                    self._finish(str(frame.get("id")), error=str(frame.get("code") or "not_allowed"))
+            elif op == "event":
+                self._borrower_event(link, frame)
+        except Exception as e:
+            LOG.error(f"{NAME}: {op} from {self._who(link.device)}: {e}")
+
+    def _who(self, device):
+        return (self.known.get(device) or {}).get("name") or device
+
+    def status(self) -> dict:
+        with self.lock:
+            return {
+                "device": self.device, "name": self.name, "kind": self.kind,
+                "devices": [{"id": d, "name": i["name"], "kind": i["kind"], "group": i["group"],
+                             "online": d in self.links, "offers": sorted(i["offers"])}
+                            for d, i in sorted(self.known.items(), key=lambda x: x[1]["name"].lower())],
+                "offering": sorted(self.offers),
+                "borrowing": dict(self.borrowed),
+            }
+
+    def close(self):
+        with self.lock:
+            links = list(self.links.values())
+        for link in links:
+            link.on_close = None
+            link.close()
+        with self.lock:
+            for _, timer, _ in self.pending.values():
+                timer.cancel()
+            self.pending.clear()

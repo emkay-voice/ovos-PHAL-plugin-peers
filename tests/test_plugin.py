@@ -1,0 +1,170 @@
+"""Whole devices: groups in a folder storage, connected by a pretend
+connector (or real WebRTC, at the end)."""
+import json
+import time
+
+import pytest
+from ovos_bus_client.message import Message
+
+from ovos_phal_plugin_peers import PeersPlugin
+from ovos_phal_plugin_peers.link import loopback
+from tests.conftest import Bus, FakeHome, ask
+
+
+class Switchboard:
+    """Connectors that 'connect' in this process: accept() makes a loopback."""
+
+    def __init__(self):
+        self.connectors = {}
+
+    def connector(self, device):
+        board = self
+
+        class Fake:
+            on_link = None
+
+            def offer(self, to):
+                return f"offer {device}>{to}"
+
+            def answer(self, to, sdp):
+                return f"answer {device}>{to}"
+
+            def accept(self, to, sdp):
+                mine, theirs = loopback(device, to)        # mine: device's link to `to`
+                board.connectors[to].on_link(theirs)
+                self.on_link(mine)
+
+            def close(self):
+                pass
+
+        c = Fake()
+        self.connectors[device] = c
+        return c
+
+
+@pytest.fixture
+def make(tmp_path):
+    board = Switchboard()
+    made = []
+
+    def make(name, device, config=None, mine=None, connector=None):
+        home = tmp_path / name
+        home.mkdir()
+        sync = home / "sync-state.json"
+        sync.write_text(json.dumps(dict({"device": device, "name": name}, **(mine or {}))))
+        d = PeersPlugin(bus=Bus(), config=dict(config or {}), state=home / "peers", sync_file=sync,
+                        connector=connector or board.connector(device), auto=False)
+        made.append(d)
+        return d
+
+    yield make
+    for d in made:
+        d.shutdown()
+
+
+def settle(*devices, rounds=4):
+    for _ in range(rounds):
+        for d in devices:
+            d.look()
+
+
+@pytest.fixture
+def storage(tmp_path):
+    return {"type": "folder", "path": str(tmp_path / "storage")}
+
+
+def test_the_house_lends_the_home_to_a_tablet(make, storage):
+    pi = make("Pi by the router", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Bedroom tablet", "b-tab")
+    tab._has_locally = pi._has_locally = lambda ns: False
+    FakeHome(pi.bus)
+    assert "error" not in ask(pi.bus, "ovos.peers.house.setup", storage).data
+    code = ask(pi.bus, "ovos.peers.house.pair").data["code"]
+    assert code.startswith("OVOS-PEERS-HOUSE-1:")
+    assert "error" not in ask(tab.bus, "ovos.peers.house.join", {"code": code}).data
+    settle(pi, tab)
+    status = ask(tab.bus, "ovos.peers.get").data
+    assert status["borrowing"] == {"ovos.home": "a-pi"}
+    assert status["devices"][0]["online"] is True and status["devices"][0]["group"] == "house"
+    answer = ask(tab.bus, "ovos.home.set", {"set": {"on": True}}, {"session": {"site_id": "bedroom"}})
+    assert answer.data["ok"] is True and answer.data["site"] == "bedroom"
+
+
+def test_the_lender_decides_what_a_house_device_may_do(make, storage):
+    pi = make("Pi", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Guest room tablet", "b-tab")
+    tab._has_locally = pi._has_locally = lambda ns: False
+    FakeHome(pi.bus)
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    settle(pi, tab)
+    ask(pi.bus, "ovos.peers.permit", {"device": "b-tab", "ns": "ovos.home", "groups": ["read"]})
+    assert ask(tab.bus, "ovos.home.get").data["ok"] is True
+    assert ask(tab.bus, "ovos.home.set", {"set": {"on": True}}).data["error"]["code"] == "not_allowed"
+
+
+def test_my_devices_come_from_sync(make, storage):
+    from ovos_phal_plugin_sync import crypto
+    mine = {"secret": crypto.new_secret(), "storage": storage}
+    pc = make("Work PC", "a-pc", {"offer": ["ovos.home"]}, mine=mine)
+    tab = make("Bedroom tablet", "b-tab", mine=mine)
+    tab._has_locally = pc._has_locally = lambda ns: False
+    settle(pc, tab)
+    assert tab.exchange.borrowed == {"ovos.home": "a-pc"}
+    assert tab.exchange.known["a-pc"]["group"] == "mine"
+
+
+def test_a_lender_that_went_away_is_named(make, storage):
+    pi = make("Pi by the router", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Bedroom tablet", "b-tab")
+    tab._has_locally = pi._has_locally = lambda ns: False
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    settle(pi, tab)
+    tab.exchange.links["a-pi"].close()
+    answer = ask(tab.bus, "ovos.home.find", {"text": "lampen"})
+    assert answer.data["error"] == {"code": "peer_unavailable", "peer": "Pi by the router",
+                                    "message": answer.data["error"]["message"]}
+
+
+def test_a_bad_code_is_refused(make):
+    tab = make("Tablet", "b-tab")
+    assert ask(tab.bus, "ovos.peers.house.join", {"code": "OVOS-SYNC-1:abc"}).data["error"] == "peers.err.code"
+
+
+def test_leaving_the_house_forgets_its_devices(make, storage):
+    pi = make("Pi", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Tablet", "b-tab")
+    tab._has_locally = pi._has_locally = lambda ns: False
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    settle(pi, tab)
+    status = ask(tab.bus, "ovos.peers.house.leave").data
+    assert status["devices"] == [] and status["borrowing"] == {} and status["house"] is False
+    tab.bus.emit(Message("ovos.home.get"))
+    assert tab.bus.last("ovos.home.get.response") is None
+
+
+def test_real_webrtc_through_the_storage(make, storage):
+    """Two devices, real WebRTC (no STUN), meeting only through the sealed
+    files in the storage - as a Pi and a PC on the same LAN would."""
+    pytest.importorskip("aiortc")
+    from ovos_phal_plugin_peers.webrtc import AiortcConnector
+    pi = make("Pi", "a-pi", {"offer": ["ovos.home"]}, connector=AiortcConnector())
+    pc = make("PC", "b-pc", connector=AiortcConnector())
+    pc._has_locally = pi._has_locally = lambda ns: False
+    FakeHome(pi.bus)
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(pc.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    deadline = time.time() + 20
+    while "a-pi" not in pc.exchange.links and time.time() < deadline:
+        pi.look()
+        pc.look()
+        time.sleep(0.2)
+    assert "a-pi" in pc.exchange.links, "never connected"
+    time.sleep(0.3)                            # the hellos
+    pc.bus.emit(Message("ovos.home.set", {"set": {"on": False}}, {"session": {"site_id": "office"}}))
+    deadline = time.time() + 5
+    while pc.bus.last("ovos.home.set.response") is None and time.time() < deadline:
+        time.sleep(0.05)
+    assert pc.bus.last("ovos.home.set.response").data["site"] == "office"
