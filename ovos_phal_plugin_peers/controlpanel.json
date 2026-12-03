@@ -1,0 +1,143 @@
+{
+ "controlpanel": 1,
+ "id": "peers",
+ "title": "peers.title",
+ "heading": "peers.heading",
+ "group": "device",
+ "order": 21,
+ "icon": "controlpanel.svg",
+ "bus": "ovos.peers.",
+ "blocks": [
+  {
+   "type": "text",
+   "text": "peers.intro"
+  },
+  {
+   "type": "status",
+   "heading": "peers.now.title",
+   "query": "ovos.peers.get",
+   "refresh": 10,
+   "rows": [
+    {"label": "peers.this", "value": "{name}"},
+    {"label": "peers.mine", "value": "{mine_state@peers.member}"},
+    {"label": "peers.house", "value": "{house_state@peers.member}"},
+    {"label": "peers.problem", "value": "{problem}", "when": "problem"},
+    {"text": "peers.noconnect", "when": "!connects"}
+   ],
+   "actions": [
+    {"label": "peers.test", "send": "ovos.peers.test", "when": "borrowing", "privileged": false, "done": "peers.test.done"},
+    {"label": "peers.leave", "send": "ovos.peers.house.leave", "when": "house", "confirm": "peers.leave.sure", "done": "peers.leave.done"}
+   ]
+  },
+  {
+   "type": "list",
+   "heading": "peers.devices.title",
+   "query": "ovos.peers.get",
+   "items": "devices",
+   "key": "id",
+   "title": "{name}",
+   "meta": "peers.devices.meta",
+   "split": {"by": "online", "true": "peers.devices.online", "false": "peers.devices.offline"},
+   "empty": "peers.devices.none",
+   "refresh": 10
+  },
+  {
+   "type": "list",
+   "heading": "peers.lend.title",
+   "query": "ovos.peers.get",
+   "items": "offers",
+   "key": "ns",
+   "title": "{offer@peers.offer}{custom_title}",
+   "meta": "peers.lend.meta",
+   "split": {"by": "lent", "true": "peers.lend.lent", "false": "peers.lend.notLent"},
+   "empty": "peers.lend.none",
+   "actions": [
+    {"label": "peers.lend.start", "send": "ovos.peers.offer.update", "when": "!lent", "data": {"offer": true}},
+    {"label": "peers.set.read", "send": "ovos.peers.offer.update", "when": "lent", "data": {"offer": true, "groups": ["read"]}},
+    {"label": "peers.set.control", "send": "ovos.peers.offer.update", "when": "lent", "data": {"offer": true, "groups": ["read", "control"]}},
+    {"label": "peers.lend.stop", "send": "ovos.peers.offer.update", "when": "lent", "data": {"offer": false}, "confirm": "peers.lend.stop.sure"}
+   ]
+  },
+  {
+   "type": "list",
+   "heading": "peers.borrow.title",
+   "query": "ovos.peers.get",
+   "items": "borrowed",
+   "key": "ns",
+   "title": "{offer@peers.offer}{custom_title}",
+   "meta": "peers.borrow.meta",
+   "empty": "peers.borrow.none",
+   "actions": [
+    {"label": "peers.borrow.off", "send": "ovos.peers.borrow.update", "when": "enabled", "data": {"borrow": false}},
+    {"label": "peers.borrow.on", "send": "ovos.peers.borrow.update", "when": "!enabled", "data": {"borrow": true}}
+   ]
+  },
+  {
+   "type": "list",
+   "heading": "peers.permits.title",
+   "query": "ovos.peers.get",
+   "items": "permits",
+   "key": "permit",
+   "title": "{name}",
+   "text": "{offer@peers.offer}{custom_title}",
+   "meta": "peers.permits.meta",
+   "empty": "peers.permits.none",
+   "actions": [
+    {"label": "peers.set.read", "send": "ovos.peers.permit", "data": {"groups": ["read"]}},
+    {"label": "peers.set.control", "send": "ovos.peers.permit", "data": {"groups": ["read", "control"]}},
+    {"label": "peers.set.none", "send": "ovos.peers.permit", "data": {"groups": []}}
+   ]
+  },
+  {
+   "type": "qr",
+   "heading": "peers.add.title",
+   "text": "peers.add.intro",
+   "action": {"label": "peers.add.button", "send": "ovos.peers.house.pair"},
+   "field": "code",
+   "note": "peers.add.note"
+  },
+  {
+   "type": "form",
+   "heading": "peers.join.title",
+   "fields": [
+    {"name": "code", "label": "peers.join.code", "type": "password", "required": true, "max_length": 2000, "hint": "peers.join.code.hint"}
+   ],
+   "query": "ovos.peers.form",
+   "save": {"send": "ovos.peers.house.join", "label": "peers.join.button"}
+  },
+  {
+   "type": "form",
+   "heading": "peers.start.title",
+   "fields": [
+    {"name": "type", "label": "peers.field.type", "type": "select", "default": "github", "required": true,
+     "options": [
+      {"value": "github", "label": "peers.type.github"},
+      {"value": "webdav", "label": "peers.type.webdav"},
+      {"value": "folder", "label": "peers.type.folder"}
+     ]},
+    {"name": "repo", "label": "peers.field.repo", "hint": "peers.field.repo.hint", "show_when": {"type": "github"}},
+    {"name": "token", "label": "peers.field.token", "type": "password", "hint": "peers.field.token.hint", "show_when": {"type": "github"}},
+    {"name": "url", "label": "peers.field.url", "type": "url", "hint": "peers.field.url.hint", "show_when": {"type": "webdav"}},
+    {"name": "user", "label": "peers.field.user", "show_when": {"type": "webdav"}},
+    {"name": "password", "label": "peers.field.password", "type": "password", "show_when": {"type": "webdav"}},
+    {"name": "path", "label": "peers.field.path", "hint": "peers.field.path.hint", "show_when": {"type": "folder"}}
+   ],
+   "query": "ovos.peers.form",
+   "save": {"send": "ovos.peers.house.setup", "label": "peers.start.button"}
+  },
+  {
+   "type": "text",
+   "heading": "peers.help.title",
+   "steps": ["peers.help.lan", "peers.help.storage", "peers.help.family"]
+  },
+  {
+   "type": "form",
+   "heading": "peers.settings.title",
+   "fields": [
+    {"name": "interval", "label": "peers.settings.interval", "type": "number", "min": 10, "max": 3600, "default": 30},
+    {"name": "timeout", "label": "peers.settings.timeout", "type": "number", "min": 1, "max": 60, "default": 5}
+   ],
+   "save": {"config": "PHAL.ovos-PHAL-plugin-peers", "reload": "ovos.peers.reload"}
+  }
+ ]
+}

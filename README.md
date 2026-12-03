@@ -6,8 +6,8 @@ devices that belong together.
 
 > **Status: first proposal (alpha).** Forwarding, the house, My devices
 > through [ovos-PHAL-plugin-sync](https://github.com/emkay-voice/ovos-PHAL-plugin-sync),
-> and WebRTC on a normal OVOS work and are tested. Emkay in a browser (its
-> own connector) and a control-panel page come next. See [SPEC.md](SPEC.md)
+> WebRTC on a normal OVOS, and the control-panel page work and are tested.
+> Emkay in a browser (its own connector) comes next. See [SPEC.md](SPEC.md)
 > for the whole design and what is still open. The name is a working name.
 
 Made for [Emkay](https://github.com/emkay-voice/emkay) and
@@ -66,7 +66,19 @@ ovos.peers.house.setup      {"type", ...storage}               start the house h
 ovos.peers.house.pair       {} -> {"code"}                     the code to join the house (show it as a QR)
 ovos.peers.house.join       {"code"}
 ovos.peers.house.leave      {}
+ovos.peers.test             {} -> {"ok"} or an error: ask every lender something harmless
+ovos.peers.form             {} -> the house's storage for the panel's forms, never a token
 ```
+
+## The control panel page
+
+**Shared between devices**, in the Device group of
+[ovos-control-panel](https://github.com/OpenVoiceOS/ovos-control-panel)
+(`controlpanel.json`, in every Emkay language – the words are in
+`tools/translations.py`): the devices and whether they're connected, what this
+device lends and what the others may do with it, what it borrows and from
+whom, what each device in the house may do here, the house's QR code, joining
+and starting the house, and a *Try it* button.
 
 ## Configuration
 

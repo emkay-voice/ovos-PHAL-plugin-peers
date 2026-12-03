@@ -102,6 +102,8 @@ Codes: `peer_unavailable`, `peer_timeout`, `not_allowed`. The shape is the home 
 | `ovos.peers.house.pair` | – | `{code}` – the code another device joins the house with, shown as a QR |
 | `ovos.peers.house.join` | `{code}` | join the house |
 | `ovos.peers.house.leave` | – | leave the house; its devices are forgotten here |
+| `ovos.peers.test` | – | ask every lender something harmless (its first `read` request); `{ok}` or an error |
+| `ovos.peers.form` | – | the house's storage for the panel's forms – never the token or the code |
 
 All of `ovos.peers.*` is the device's own business: only the device itself, through its control panel – never forwarded to or from a peer.
 

@@ -127,7 +127,10 @@ class PeersPlugin(PHALPlugin):
                          ("ovos.peers.house.setup", self.handle_house_setup),
                          ("ovos.peers.house.pair", self.handle_house_pair),
                          ("ovos.peers.house.join", self.handle_house_join),
-                         ("ovos.peers.house.leave", self.handle_house_leave)]
+                         ("ovos.peers.house.leave", self.handle_house_leave),
+                         ("ovos.peers.test", self.handle_test),
+                         ("ovos.peers.form", self.handle_form),
+                         ("ovos.peers.reload", self.handle_reload)]
         for topic, handler in self.handlers:
             self.bus.on(topic, handler)
 
@@ -291,11 +294,73 @@ class PeersPlugin(PHALPlugin):
         self.bus.emit(message.response(data))
 
     def status(self) -> dict:
+        """What ovos.peers.get answers: the exchange's view, plus rows the
+        control panel's page shows (controlpanel.json)."""
         s = self.exchange.status()
         s["groups"] = {g: {"storage": self._describe(r), "problem": r.problem} for g, r in self.groups.items()}
         s["house"] = bool((self.state.get("house") or {}).get("secret"))
+        s["mine"] = bool(self._mine_state().get("secret"))
+        s["house_state"] = "yes" if s["house"] else "no"
+        s["mine_state"] = "yes" if s["mine"] else "no"
         s["connects"] = self.connector is not None
+        s["problem"] = next((r.problem for r in self.groups.values() if r.problem), "")
+        for d in s["devices"]:
+            d["state"] = "online" if d["online"] else "offline"
+        s["offers"] = self._offer_rows()
+        s["borrowed"] = self._borrow_rows()
+        s["permits"] = self._permit_rows()
         return s
+
+    @staticmethod
+    def _label(ns) -> dict:
+        """A preset's name is a label of the page (peers.offer.ovos_home); any
+        other offer shows its own title."""
+        if ns in O.PRESETS:
+            return {"offer": ns.replace(".", "_"), "custom_title": ""}
+        return {"offer": "", "custom_title": ns}
+
+    @staticmethod
+    def _access(groups) -> str:
+        groups = set(groups or ())
+        return next((g for g in ("admin", "control", "read") if g in groups), "none")
+
+    def _offer_rows(self) -> list:
+        lent = self.exchange.offers
+        names = list(O.PRESETS) + [o.get("ns") for o in self.config.get("custom_offers") or []
+                                    if isinstance(o, dict) and o.get("ns")]
+        rows = []
+        for ns in dict.fromkeys(names):
+            row = {"ns": ns, "lent": ns in lent, "access": self._access(lent[ns]["groups"]) if ns in lent else "none"}
+            rows.append(dict(row, **self._label(ns)))
+        return rows
+
+    def _borrow_rows(self) -> list:
+        ex = self.exchange
+        rows = {}
+        for device, info in ex.known.items():
+            for ns in info["offers"]:
+                if ns in ex.offers or ns in rows:
+                    continue
+                lender = ex.borrowed.get(ns)
+                on = lender is not None
+                frm = lender if on else device
+                rows[ns] = dict({"ns": ns, "enabled": on, "from_name": ex.known.get(frm, {}).get("name", frm),
+                                 "state": ("online" if frm in ex.links else "offline") if on else "off"},
+                                **self._label(ns))
+        return list(rows.values())
+
+    def _permit_rows(self) -> list:
+        """For each device in the house that borrows from this one: what it may do."""
+        ex = self.exchange
+        rows = []
+        for device, info in ex.known.items():
+            if info.get("group") != "house":
+                continue
+            for ns, offer in ex.offers.items():
+                if ns in ex.wants.get(device, ()) or ns in (self.state.get("permits") or {}).get(device, {}):
+                    rows.append(dict({"permit": f"{device}/{ns}", "name": info["name"],
+                                      "access": self._access(self._allowed(device, offer))}, **self._label(ns)))
+        return rows
 
     @staticmethod
     def _describe(r):
@@ -331,10 +396,48 @@ class PeersPlugin(PHALPlugin):
 
     def handle_permit(self, message):
         device, ns = message.data.get("device", ""), message.data.get("ns", "")
+        if "permit" in message.data:                       # a row on the panel: "device/ns"
+            device, _, ns = str(message.data["permit"]).partition("/")
         groups = [g for g in message.data.get("groups") or [] if g in O.GROUPS]
         with self.lock:
             self.state.setdefault("permits", {}).setdefault(device, {})[ns] = groups
             self._save("state.json", self.state)
+        self._answer(message, self.status())
+
+    def handle_test(self, message):
+        """Ask every lender something harmless (the first thing it lets
+        everyone ask) and say whether it answered."""
+        ex = self.exchange
+        if not ex.borrowed:
+            return self._answer(message, {"error": "peers.err.nothing_borrowed"})
+        failed = []
+        for ns, lender in ex.borrowed.items():
+            offer = ex.known.get(lender, {}).get("offers", {}).get(ns)
+            reads = (offer or {}).get("requests", {}).get("read") or []
+            if not reads:
+                continue
+            answer = self.bus.wait_for_response(Message(reads[0], {}),
+                                                reads[0] + ".response", timeout=ex.timeout + 1)
+            data = answer.data if answer else {}
+            if not answer or data.get("ok") is False:
+                failed.append(ex.known.get(lender, {}).get("name", lender))
+        if failed:
+            return self._answer(message, {"error": "peers.err.test", "failed": failed})
+        self._answer(message, {"ok": True})
+
+    def handle_form(self, message):
+        """What the house forms show: the house's storage, without its token
+        or password - never the code."""
+        storage = dict((self.state.get("house") or {}).get("storage") or {"type": "github"})
+        for key in getattr(known_backends().get(storage.get("type")), "SECRET", ()):
+            storage.pop(key, None)
+        self._answer(message, storage)
+
+    def handle_reload(self, message):
+        """The page saved this device's settings in mycroft.conf."""
+        self.config = dict(DEFAULTS, **(message.data.get("config") or {}))
+        self.exchange.timeout = float(self.config["timeout"])
+        self.exchange.set_offers(self._offers())
         self._answer(message, self.status())
 
     # -- the house -------------------------------------------------------------
