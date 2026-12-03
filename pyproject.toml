@@ -29,9 +29,9 @@ dependencies = [
 [project.optional-dependencies]
 # a normal OVOS connects with aiortc; in a browser (Emkay) the browser's own
 # WebRTC is used, so nothing is needed there
-# (ovos-bus-client keeps pyee < 13, so pip picks aiortc 1.10, whose DTLS
+# (ovos-bus-client keeps pyee < 13, which only aiortc 1.10 accepts; its DTLS
 # hangs with pyOpenSSL 25 - hence the pin; newer aiortc doesn't use pyOpenSSL)
-webrtc = ["aiortc>=1.10", "pyopenssl<25"]
+webrtc = ["aiortc>=1.10,<1.11", "av>=12,<14", "pyopenssl<25"]
 test = ["pytest"]
 
 [project.urls]
