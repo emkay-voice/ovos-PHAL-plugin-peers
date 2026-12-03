@@ -184,3 +184,14 @@ def test_a_connector_given_later(make, storage):
     tab.use_connector(board.connector("b-tab"))
     settle(pi, tab)
     assert "a-pi" in tab.exchange.links
+
+
+def test_joining_the_house_with_a_name(make, storage):
+    pi = make("Pi", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("This device", "b-tab")
+    (tab.sync_file).write_text("{}")             # no My Emkay: no name from it
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    code = ask(pi.bus, "ovos.peers.house.pair").data["code"]
+    assert ask(tab.bus, "ovos.peers.house.join", {"code": code, "name": "Bedroom"}).data["name"] == "Bedroom"
+    settle(pi, tab)
+    assert pi.exchange.known["b-tab"]["name"] == "Bedroom"

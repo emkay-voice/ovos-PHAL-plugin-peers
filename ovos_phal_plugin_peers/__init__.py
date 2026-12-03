@@ -24,7 +24,7 @@ business and never forwarded:
     ovos.peers.permit           {"device", "ns", "groups"}        what a device in the house may do here
     ovos.peers.house.setup      {"type", ...storage}              start the house here
     ovos.peers.house.pair       {} -> {"code"}   the code another device joins the house with (a QR)
-    ovos.peers.house.join       {"code"}
+    ovos.peers.house.join       {"code", "name"?}  (name: what the house calls this device)
     ovos.peers.house.leave      {}
 
 Configuration, in mycroft.conf under PHAL.ovos-PHAL-plugin-peers:
@@ -486,6 +486,7 @@ class PeersPlugin(PHALPlugin):
 
     def handle_house_join(self, message):
         code = "".join((message.data.get("code") or "").split())
+        name = str(message.data.get("name") or "").strip()[:40]
         try:
             if not code.startswith(CODE_PREFIX):
                 raise ValueError
@@ -496,7 +497,18 @@ class PeersPlugin(PHALPlugin):
             return self._answer(message, {"error": "peers.err.storage", "detail": str(e)[:300]})
         except (ValueError, KeyError, TypeError):
             return self._answer(message, {"error": "peers.err.code"})
+        if name and not self._mine_state().get("name"):
+            # the name it was given where it joined (the house page): what the
+            # house calls it - unless My Emkay has named it already
+            self.rename(name)
         self._answer(message, self.status())
+
+    def rename(self, name: str):
+        with self.lock:
+            self.state["name"] = name
+            self._save("state.json", self.state)
+        self.exchange.name = name
+        self.exchange.hello_all()
 
     def handle_house_leave(self, message):
         r = self.groups.pop("house", None)
