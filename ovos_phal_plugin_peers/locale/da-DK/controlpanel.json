@@ -57,7 +57,7 @@
  "peers.add.note": "Scan den på den anden enhed, eller skriv den ind der under \"Gå med i huset\".",
  "peers.join.title": "Gå med i huset",
  "peers.join.code": "Kode",
- "peers.join.code.hint": "Koden fra en enhed, der allerede er med i huset.",
+ "peers.join.code.hint": "Koden fra en enhed, der allerede er med i huset – eller linket fra Emkay Homes Tilføj en Emkay.",
  "peers.join.button": "Gå med",
  "peers.start.title": "Start huset (på den første enhed)",
  "peers.start.button": "Start huset",
@@ -87,5 +87,6 @@
  "peers.err.no_house": "Denne enhed er ikke med i et hus endnu. Start huset eller gå med i et først.",
  "peers.err.unknown_offer": "Det kender denne enhed ikke.",
  "peers.err.nothing_borrowed": "Denne enhed låner ingenting, så der er intet at prøve.",
+ "peers.err.link": "Linket er allerede brugt eller udløbet. Lav et nyt på husets side.",
  "peers.err.test": "En enhed, der låner noget ud, svarede ikke. Er den tændt og på samme netværk?"
 }

@@ -57,7 +57,7 @@
  "peers.add.note": "Escanéao no outro dispositivo, ou escríbeo alí en \"Unirse á casa\".",
  "peers.join.title": "Unirse á casa",
  "peers.join.code": "Código",
- "peers.join.code.hint": "O código dun dispositivo que xa está na casa.",
+ "peers.join.code.hint": "O código dun dispositivo que xa está na casa, ou a ligazón de «Engadir un Emkay» de Emkay Home.",
  "peers.join.button": "Unirse",
  "peers.start.title": "Comezar a casa (no primeiro dispositivo)",
  "peers.start.button": "Comezar a casa",
@@ -87,5 +87,6 @@
  "peers.err.no_house": "Este dispositivo aínda non está en ningunha casa. Comeza a casa ou únete a unha primeiro.",
  "peers.err.unknown_offer": "Este dispositivo non coñece iso.",
  "peers.err.nothing_borrowed": "Este dispositivo non colle nada prestado, así que non hai nada que probar.",
+ "peers.err.link": "Esa ligazón xa se usou ou caducou. Fai unha nova na páxina da casa.",
  "peers.err.test": "Un dispositivo que presta algo non respondeu. Está aceso e na mesma rede?"
 }

@@ -57,7 +57,7 @@
  "peers.add.note": "Scansionalo sull'altro dispositivo, o scrivilo lì sotto \"Unisciti alla casa\".",
  "peers.join.title": "Unisciti alla casa",
  "peers.join.code": "Codice",
- "peers.join.code.hint": "Il codice di un dispositivo che è già nella casa.",
+ "peers.join.code.hint": "Il codice di un dispositivo che è già nella casa, o il link di «Aggiungi un Emkay» di Emkay Home.",
  "peers.join.button": "Unisciti",
  "peers.start.title": "Avvia la casa (sul primo dispositivo)",
  "peers.start.button": "Avvia la casa",
@@ -87,5 +87,6 @@
  "peers.err.no_house": "Questo dispositivo non è ancora in una casa. Avvia la casa o unisciti a una prima.",
  "peers.err.unknown_offer": "Questo dispositivo non lo conosce.",
  "peers.err.nothing_borrowed": "Questo dispositivo non prende in prestito niente, quindi non c'è niente da provare.",
+ "peers.err.link": "Questo link è già stato usato o è scaduto. Creane uno nuovo nella pagina della casa.",
  "peers.err.test": "Un dispositivo che presta qualcosa non ha risposto. È acceso e sulla stessa rete?"
 }

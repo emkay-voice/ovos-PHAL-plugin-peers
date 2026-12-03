@@ -66,7 +66,7 @@ EN = {
  "add.note": "Scan it on the other device, or type it in there under \"Join the house\".",
  "join.title": "Join the house",
  "join.code": "Code",
- "join.code.hint": "The code from a device that is already in the house.",
+ "join.code.hint": "The code from a device that is already in the house – or the link from Emkay Home's Add an Emkay.",
  "join.button": "Join",
  "start.title": "Start the house (on the first device)",
  "start.button": "Start the house",
@@ -96,6 +96,7 @@ EN = {
  "err.no_house": "This device is not in a house yet. Start the house or join one first.",
  "err.unknown_offer": "This device doesn't know that.",
  "err.nothing_borrowed": "This device borrows nothing, so there is nothing to try.",
+ "err.link": "That link was used already or has expired. Make a new one on the house's page.",
  "err.test": "A device that lends something didn't answer. Is it on, and on the same network?",
 }
 
@@ -158,7 +159,7 @@ DA = {
  "add.note": "Scan den på den anden enhed, eller skriv den ind der under \"Gå med i huset\".",
  "join.title": "Gå med i huset",
  "join.code": "Kode",
- "join.code.hint": "Koden fra en enhed, der allerede er med i huset.",
+ "join.code.hint": "Koden fra en enhed, der allerede er med i huset – eller linket fra Emkay Homes Tilføj en Emkay.",
  "join.button": "Gå med",
  "start.title": "Start huset (på den første enhed)",
  "start.button": "Start huset",
@@ -188,6 +189,7 @@ DA = {
  "err.no_house": "Denne enhed er ikke med i et hus endnu. Start huset eller gå med i et først.",
  "err.unknown_offer": "Det kender denne enhed ikke.",
  "err.nothing_borrowed": "Denne enhed låner ingenting, så der er intet at prøve.",
+ "err.link": "Linket er allerede brugt eller udløbet. Lav et nyt på husets side.",
  "err.test": "En enhed, der låner noget ud, svarede ikke. Er den tændt og på samme netværk?",
 }
 
@@ -250,7 +252,7 @@ DE = {
  "add.note": "Scanne ihn auf dem anderen Gerät, oder gib ihn dort unter \"Dem Haus beitreten\" ein.",
  "join.title": "Dem Haus beitreten",
  "join.code": "Code",
- "join.code.hint": "Der Code von einem Gerät, das schon im Haus ist.",
+ "join.code.hint": "Der Code von einem Gerät, das schon im Haus ist – oder der Link aus „Emkay hinzufügen“ von Emkay Home.",
  "join.button": "Beitreten",
  "start.title": "Das Haus starten (auf dem ersten Gerät)",
  "start.button": "Haus starten",
@@ -280,6 +282,7 @@ DE = {
  "err.no_house": "Dieses Gerät ist noch in keinem Haus. Starte das Haus oder tritt zuerst einem bei.",
  "err.unknown_offer": "Das kennt dieses Gerät nicht.",
  "err.nothing_borrowed": "Dieses Gerät leiht nichts aus, also gibt es nichts auszuprobieren.",
+ "err.link": "Der Link wurde schon benutzt oder ist abgelaufen. Mach auf der Seite des Hauses einen neuen.",
  "err.test": "Ein Gerät, das etwas verleiht, hat nicht geantwortet. Ist es an und im selben Netzwerk?",
 }
 
@@ -342,7 +345,7 @@ FR = {
  "add.note": "Scanne-le sur l'autre appareil, ou saisis-le là-bas sous \"Rejoindre la maison\".",
  "join.title": "Rejoindre la maison",
  "join.code": "Code",
- "join.code.hint": "Le code d'un appareil qui est déjà dans la maison.",
+ "join.code.hint": "Le code d'un appareil qui est déjà dans la maison – ou le lien de « Ajouter un Emkay » d'Emkay Home.",
  "join.button": "Rejoindre",
  "start.title": "Lancer la maison (sur le premier appareil)",
  "start.button": "Lancer la maison",
@@ -372,6 +375,7 @@ FR = {
  "err.no_house": "Cet appareil n'est encore dans aucune maison. Lance la maison ou rejoins-en une d'abord.",
  "err.unknown_offer": "Cet appareil ne connaît pas cela.",
  "err.nothing_borrowed": "Cet appareil n'emprunte rien, il n'y a donc rien à essayer.",
+ "err.link": "Ce lien a déjà servi ou a expiré. Crée-en un nouveau sur la page de la maison.",
  "err.test": "Un appareil qui prête quelque chose n'a pas répondu. Est-il allumé et sur le même réseau ?",
 }
 
@@ -434,7 +438,7 @@ ES = {
  "add.note": "Escanéalo en el otro dispositivo, o escríbelo allí en \"Unirse a la casa\".",
  "join.title": "Unirse a la casa",
  "join.code": "Código",
- "join.code.hint": "El código de un dispositivo que ya está en la casa.",
+ "join.code.hint": "El código de un dispositivo que ya está en la casa, o el enlace de «Añadir un Emkay» de Emkay Home.",
  "join.button": "Unirse",
  "start.title": "Iniciar la casa (en el primer dispositivo)",
  "start.button": "Iniciar la casa",
@@ -464,6 +468,7 @@ ES = {
  "err.no_house": "Este dispositivo aún no está en ninguna casa. Inicia la casa o únete a una primero.",
  "err.unknown_offer": "Este dispositivo no conoce eso.",
  "err.nothing_borrowed": "Este dispositivo no toma prestado nada, así que no hay nada que probar.",
+ "err.link": "Ese enlace ya se usó o ha caducado. Crea uno nuevo en la página de la casa.",
  "err.test": "Un dispositivo que presta algo no respondió. ¿Está encendido y en la misma red?",
 }
 
@@ -526,7 +531,7 @@ IT = {
  "add.note": "Scansionalo sull'altro dispositivo, o scrivilo lì sotto \"Unisciti alla casa\".",
  "join.title": "Unisciti alla casa",
  "join.code": "Codice",
- "join.code.hint": "Il codice di un dispositivo che è già nella casa.",
+ "join.code.hint": "Il codice di un dispositivo che è già nella casa, o il link di «Aggiungi un Emkay» di Emkay Home.",
  "join.button": "Unisciti",
  "start.title": "Avvia la casa (sul primo dispositivo)",
  "start.button": "Avvia la casa",
@@ -556,6 +561,7 @@ IT = {
  "err.no_house": "Questo dispositivo non è ancora in una casa. Avvia la casa o unisciti a una prima.",
  "err.unknown_offer": "Questo dispositivo non lo conosce.",
  "err.nothing_borrowed": "Questo dispositivo non prende in prestito niente, quindi non c'è niente da provare.",
+ "err.link": "Questo link è già stato usato o è scaduto. Creane uno nuovo nella pagina della casa.",
  "err.test": "Un dispositivo che presta qualcosa non ha risposto. È acceso e sulla stessa rete?",
 }
 
@@ -618,7 +624,7 @@ NL = {
  "add.note": "Scan hem op het andere apparaat, of typ hem daar in onder \"Aansluiten bij het huis\".",
  "join.title": "Aansluiten bij het huis",
  "join.code": "Code",
- "join.code.hint": "De code van een apparaat dat al in het huis is.",
+ "join.code.hint": "De code van een apparaat dat al in het huis is – of de link van „Een Emkay toevoegen” van Emkay Home.",
  "join.button": "Aansluiten",
  "start.title": "Het huis starten (op het eerste apparaat)",
  "start.button": "Huis starten",
@@ -648,6 +654,7 @@ NL = {
  "err.no_house": "Dit apparaat is nog niet in een huis. Start het huis of sluit je eerst bij een huis aan.",
  "err.unknown_offer": "Dat kent dit apparaat niet.",
  "err.nothing_borrowed": "Dit apparaat leent niets, dus er is niets om te proberen.",
+ "err.link": "Die link is al gebruikt of verlopen. Maak een nieuwe op de pagina van het huis.",
  "err.test": "Een apparaat dat iets uitleent antwoordde niet. Staat het aan en op hetzelfde netwerk?",
 }
 
@@ -710,7 +717,7 @@ PT = {
  "add.note": "Lê-o no outro dispositivo, ou escreve-o lá em \"Aderir à casa\".",
  "join.title": "Aderir à casa",
  "join.code": "Código",
- "join.code.hint": "O código de um dispositivo que já está na casa.",
+ "join.code.hint": "O código de um dispositivo que já está na casa – ou a ligação de «Adicionar um Emkay» do Emkay Home.",
  "join.button": "Aderir",
  "start.title": "Começar a casa (no primeiro dispositivo)",
  "start.button": "Começar a casa",
@@ -740,6 +747,7 @@ PT = {
  "err.no_house": "Este dispositivo ainda não está numa casa. Começa a casa ou adere a uma primeiro.",
  "err.unknown_offer": "Este dispositivo não conhece isso.",
  "err.nothing_borrowed": "Este dispositivo não pede nada emprestado, por isso não há nada para experimentar.",
+ "err.link": "Essa ligação já foi usada ou expirou. Cria uma nova na página da casa.",
  "err.test": "Um dispositivo que empresta algo não respondeu. Está ligado e na mesma rede?",
 }
 
@@ -788,6 +796,8 @@ BR = dict(PT, **{
  "err.storage": "O lugar não respondeu como deveria. Confira o endereço, e o token ou a senha.",
  "err.no_house": "Este dispositivo ainda não está em uma casa. Inicie a casa ou entre em uma primeiro.",
  "err.nothing_borrowed": "Este dispositivo não pega nada emprestado, então não há nada para testar.",
+ "join.code.hint": "O código de um dispositivo que já está na casa – ou o link de «Adicionar um Emkay» do Emkay Home.",
+ "err.link": "Esse link já foi usado ou expirou. Crie um novo na página da casa.",
 })
 
 CA = {
@@ -849,7 +859,7 @@ CA = {
  "add.note": "Escaneja'l a l'altre dispositiu, o escriu-lo allà a \"Unir-se a la casa\".",
  "join.title": "Unir-se a la casa",
  "join.code": "Codi",
- "join.code.hint": "El codi d'un dispositiu que ja és a la casa.",
+ "join.code.hint": "El codi d'un dispositiu que ja és a la casa, o l'enllaç d'«Afegeix un Emkay» de l'Emkay Home.",
  "join.button": "Uneix-t'hi",
  "start.title": "Començar la casa (al primer dispositiu)",
  "start.button": "Comença la casa",
@@ -879,6 +889,7 @@ CA = {
  "err.no_house": "Aquest dispositiu encara no és a cap casa. Comença la casa o uneix-te'n a una primer.",
  "err.unknown_offer": "Aquest dispositiu no ho coneix.",
  "err.nothing_borrowed": "Aquest dispositiu no agafa res en préstec, així que no hi ha res a provar.",
+ "err.link": "Aquest enllaç ja s'ha fet servir o ha caducat. Fes-ne un de nou a la pàgina de la casa.",
  "err.test": "Un dispositiu que presta alguna cosa no ha respost. Està engegat i a la mateixa xarxa?",
 }
 
@@ -941,7 +952,7 @@ GL = {
  "add.note": "Escanéao no outro dispositivo, ou escríbeo alí en \"Unirse á casa\".",
  "join.title": "Unirse á casa",
  "join.code": "Código",
- "join.code.hint": "O código dun dispositivo que xa está na casa.",
+ "join.code.hint": "O código dun dispositivo que xa está na casa, ou a ligazón de «Engadir un Emkay» de Emkay Home.",
  "join.button": "Unirse",
  "start.title": "Comezar a casa (no primeiro dispositivo)",
  "start.button": "Comezar a casa",
@@ -971,6 +982,7 @@ GL = {
  "err.no_house": "Este dispositivo aínda non está en ningunha casa. Comeza a casa ou únete a unha primeiro.",
  "err.unknown_offer": "Este dispositivo non coñece iso.",
  "err.nothing_borrowed": "Este dispositivo non colle nada prestado, así que non hai nada que probar.",
+ "err.link": "Esa ligazón xa se usou ou caducou. Fai unha nova na páxina da casa.",
  "err.test": "Un dispositivo que presta algo non respondeu. Está aceso e na mesma rede?",
 }
 
@@ -1033,7 +1045,7 @@ EU = {
  "add.note": "Eskaneatu beste gailuan, edo idatzi han \"Batu etxera\" atalean.",
  "join.title": "Batu etxera",
  "join.code": "Kodea",
- "join.code.hint": "Dagoeneko etxean dagoen gailu baten kodea.",
+ "join.code.hint": "Dagoeneko etxean dagoen gailu baten kodea, edo Emkay Home-ren «Gehitu Emkay bat» esteka.",
  "join.button": "Batu",
  "start.title": "Hasi etxea (lehen gailuan)",
  "start.button": "Hasi etxea",
@@ -1063,6 +1075,7 @@ EU = {
  "err.no_house": "Gailu hau ez dago oraindik etxe batean. Hasi etxea edo batu batera lehenik.",
  "err.unknown_offer": "Gailu honek ez du hori ezagutzen.",
  "err.nothing_borrowed": "Gailu honek ez du ezer mailegatzen, beraz ez dago ezer probatzeko.",
+ "err.link": "Esteka hori erabilita dago edo iraungi da. Egin berri bat etxearen orrian.",
  "err.test": "Zerbait mailegatzen duen gailu batek ez du erantzun. Piztuta dago eta sare berean?",
 }
 

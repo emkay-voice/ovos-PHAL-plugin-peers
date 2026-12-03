@@ -195,3 +195,39 @@ def test_joining_the_house_with_a_name(make, storage):
     assert ask(tab.bus, "ovos.peers.house.join", {"code": code, "name": "Bedroom"}).data["name"] == "Bedroom"
     settle(pi, tab)
     assert pi.exchange.known["b-tab"]["name"] == "Bedroom"
+
+
+def test_joining_with_the_houses_pairing_link(make, storage, monkeypatch):
+    """A PC with no camera: the link from Emkay Home's Add an Emkay, pasted in
+    the join form, is traded at the house for the code and the name."""
+    import requests
+    from urllib.parse import quote
+
+    pi = make("Pi", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("This device", "b-tab")
+    tab.sync_file.write_text("{}")
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    code = ask(pi.bus, "ovos.peers.house.pair").data["code"]
+    asked = []
+
+    class Answer:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"url": f"https://house.local/emkay/#house={quote(code)}&name=Arbejds-PC"}
+
+    def post(url, json=None, timeout=None):
+        asked.append((url, json))
+        return Answer()
+    monkeypatch.setattr(requests, "post", post)
+    status = ask(tab.bus, "ovos.peers.house.join", {"code": "http://house.local/#t=abc123"}).data
+    assert asked == [("https://house.local/api/redeem", {"code": "abc123", "think": "here"})]
+    assert status["house"] is True and status["name"] == "Arbejds-PC"
+
+    class Used(Answer):
+        status_code = 410
+    monkeypatch.setattr(requests, "post", lambda *a, **k: Used())
+    assert ask(tab.bus, "ovos.peers.house.join", {"code": "http://house.local/#t=abc123"}).data["error"] == "peers.err.link"

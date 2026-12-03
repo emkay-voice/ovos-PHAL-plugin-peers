@@ -57,7 +57,7 @@
  "peers.add.note": "Scan hem op het andere apparaat, of typ hem daar in onder \"Aansluiten bij het huis\".",
  "peers.join.title": "Aansluiten bij het huis",
  "peers.join.code": "Code",
- "peers.join.code.hint": "De code van een apparaat dat al in het huis is.",
+ "peers.join.code.hint": "De code van een apparaat dat al in het huis is – of de link van „Een Emkay toevoegen” van Emkay Home.",
  "peers.join.button": "Aansluiten",
  "peers.start.title": "Het huis starten (op het eerste apparaat)",
  "peers.start.button": "Huis starten",
@@ -87,5 +87,6 @@
  "peers.err.no_house": "Dit apparaat is nog niet in een huis. Start het huis of sluit je eerst bij een huis aan.",
  "peers.err.unknown_offer": "Dat kent dit apparaat niet.",
  "peers.err.nothing_borrowed": "Dit apparaat leent niets, dus er is niets om te proberen.",
+ "peers.err.link": "Die link is al gebruikt of verlopen. Maak een nieuwe op de pagina van het huis.",
  "peers.err.test": "Een apparaat dat iets uitleent antwoordde niet. Staat het aan en op hetzelfde netwerk?"
 }

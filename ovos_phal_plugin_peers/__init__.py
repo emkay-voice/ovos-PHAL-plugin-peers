@@ -28,7 +28,9 @@ business and never forwarded:
                                 answer this itself with a link instead (Emkay Home
                                 does: the code is then an http(s) address, and the
                                 panel offers it as a link too - for a PC with no camera)
-    ovos.peers.house.join       {"code", "name"?}  (name: what the house calls this device)
+    ovos.peers.house.join       {"code", "name"?}  (name: what the house calls this device;
+                                the code may also be the pairing link a house serves,
+                                http(s)://<house>/#t=… - pasted on a PC with no camera)
     ovos.peers.house.leave      {}
 
 Configuration, in mycroft.conf under PHAL.ovos-PHAL-plugin-peers:
@@ -83,6 +85,10 @@ def default_name() -> str:
     import platform
     node = (platform.node() or "").split(".")[0]
     return node[:40] if node and node not in ("localhost", "emscripten") else "This device"
+
+
+class LinkUsed(Exception):
+    """A pairing link that was used already, or has expired."""
 
 
 class PeersValidator(PHALValidator):
@@ -491,6 +497,15 @@ class PeersPlugin(PHALPlugin):
     def handle_house_join(self, message):
         code = "".join((message.data.get("code") or "").split())
         name = str(message.data.get("name") or "").strip()[:40]
+        if code.startswith(("http://", "https://")):
+            # the pairing link a house serves (Emkay Home's "Add an Emkay"),
+            # pasted here on a device with no camera: trade it for the code
+            try:
+                code, name = self._from_link(code, name)
+            except LinkUsed:
+                return self._answer(message, {"error": "peers.err.link"})
+            except Exception as e:  # noqa: BLE001
+                return self._answer(message, {"error": "peers.err.storage", "detail": str(e)[:300]})
         try:
             if not code.startswith(CODE_PREFIX):
                 raise ValueError
@@ -506,6 +521,27 @@ class PeersPlugin(PHALPlugin):
             # house calls it - unless My Emkay has named it already
             self.rename(name)
         self._answer(message, self.status())
+
+    @staticmethod
+    def _from_link(link: str, name: str = "") -> tuple:
+        """http(s)://<house>/#t=<one-time code> -> (the house's code, the name
+        it gave this device). The house trades the one-time code once, at
+        https://<house>/api/redeem, as its own pairing page does when "here
+        on this device" is chosen."""
+        import re
+        from urllib.parse import parse_qs, urlparse
+        import requests
+        u = urlparse(link)
+        found = re.search(r"(?:^|&)t=([\w-]+)", u.fragment or "")
+        if not found or not u.hostname:
+            raise ValueError("not a pairing link")
+        r = requests.post(f"https://{u.hostname}/api/redeem", json={"code": found.group(1), "think": "here"},
+                          timeout=20)
+        if r.status_code == 410:
+            raise LinkUsed()
+        r.raise_for_status()
+        frag = parse_qs(urlparse(r.json()["url"]).fragment)
+        return frag["house"][0], name or (frag.get("name") or [""])[0]
 
     def rename(self, name: str):
         with self.lock:

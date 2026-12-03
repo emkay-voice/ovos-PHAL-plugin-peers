@@ -57,7 +57,7 @@
  "peers.add.note": "Scan it on the other device, or type it in there under \"Join the house\".",
  "peers.join.title": "Join the house",
  "peers.join.code": "Code",
- "peers.join.code.hint": "The code from a device that is already in the house.",
+ "peers.join.code.hint": "The code from a device that is already in the house – or the link from Emkay Home's Add an Emkay.",
  "peers.join.button": "Join",
  "peers.start.title": "Start the house (on the first device)",
  "peers.start.button": "Start the house",
@@ -87,5 +87,6 @@
  "peers.err.no_house": "This device is not in a house yet. Start the house or join one first.",
  "peers.err.unknown_offer": "This device doesn't know that.",
  "peers.err.nothing_borrowed": "This device borrows nothing, so there is nothing to try.",
+ "peers.err.link": "That link was used already or has expired. Make a new one on the house's page.",
  "peers.err.test": "A device that lends something didn't answer. Is it on, and on the same network?"
 }

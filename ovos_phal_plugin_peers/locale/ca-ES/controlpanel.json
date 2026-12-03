@@ -57,7 +57,7 @@
  "peers.add.note": "Escaneja'l a l'altre dispositiu, o escriu-lo allà a \"Unir-se a la casa\".",
  "peers.join.title": "Unir-se a la casa",
  "peers.join.code": "Codi",
- "peers.join.code.hint": "El codi d'un dispositiu que ja és a la casa.",
+ "peers.join.code.hint": "El codi d'un dispositiu que ja és a la casa, o l'enllaç d'«Afegeix un Emkay» de l'Emkay Home.",
  "peers.join.button": "Uneix-t'hi",
  "peers.start.title": "Començar la casa (al primer dispositiu)",
  "peers.start.button": "Comença la casa",
@@ -87,5 +87,6 @@
  "peers.err.no_house": "Aquest dispositiu encara no és a cap casa. Comença la casa o uneix-te'n a una primer.",
  "peers.err.unknown_offer": "Aquest dispositiu no ho coneix.",
  "peers.err.nothing_borrowed": "Aquest dispositiu no agafa res en préstec, així que no hi ha res a provar.",
+ "peers.err.link": "Aquest enllaç ja s'ha fet servir o ha caducat. Fes-ne un de nou a la pàgina de la casa.",
  "peers.err.test": "Un dispositiu que presta alguna cosa no ha respost. Està engegat i a la mateixa xarxa?"
 }

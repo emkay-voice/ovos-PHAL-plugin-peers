@@ -57,7 +57,7 @@
  "peers.add.note": "Escaneie no outro dispositivo, ou digite lá em \"Entrar na casa\".",
  "peers.join.title": "Entrar na casa",
  "peers.join.code": "Código",
- "peers.join.code.hint": "O código de um dispositivo que já está na casa.",
+ "peers.join.code.hint": "O código de um dispositivo que já está na casa – ou o link de «Adicionar um Emkay» do Emkay Home.",
  "peers.join.button": "Entrar",
  "peers.start.title": "Iniciar a casa (no primeiro dispositivo)",
  "peers.start.button": "Iniciar a casa",
@@ -87,5 +87,6 @@
  "peers.err.no_house": "Este dispositivo ainda não está em uma casa. Inicie a casa ou entre em uma primeiro.",
  "peers.err.unknown_offer": "Este dispositivo não conhece isso.",
  "peers.err.nothing_borrowed": "Este dispositivo não pega nada emprestado, então não há nada para testar.",
+ "peers.err.link": "Esse link já foi usado ou expirou. Crie um novo na página da casa.",
  "peers.err.test": "Um dispositivo que empresta algo não respondeu. Está ligado e na mesma rede?"
 }

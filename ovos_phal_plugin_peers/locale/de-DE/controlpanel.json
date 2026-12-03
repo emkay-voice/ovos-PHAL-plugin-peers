@@ -57,7 +57,7 @@
  "peers.add.note": "Scanne ihn auf dem anderen Gerät, oder gib ihn dort unter \"Dem Haus beitreten\" ein.",
  "peers.join.title": "Dem Haus beitreten",
  "peers.join.code": "Code",
- "peers.join.code.hint": "Der Code von einem Gerät, das schon im Haus ist.",
+ "peers.join.code.hint": "Der Code von einem Gerät, das schon im Haus ist – oder der Link aus „Emkay hinzufügen“ von Emkay Home.",
  "peers.join.button": "Beitreten",
  "peers.start.title": "Das Haus starten (auf dem ersten Gerät)",
  "peers.start.button": "Haus starten",
@@ -87,5 +87,6 @@
  "peers.err.no_house": "Dieses Gerät ist noch in keinem Haus. Starte das Haus oder tritt zuerst einem bei.",
  "peers.err.unknown_offer": "Das kennt dieses Gerät nicht.",
  "peers.err.nothing_borrowed": "Dieses Gerät leiht nichts aus, also gibt es nichts auszuprobieren.",
+ "peers.err.link": "Der Link wurde schon benutzt oder ist abgelaufen. Mach auf der Seite des Hauses einen neuen.",
  "peers.err.test": "Ein Gerät, das etwas verleiht, hat nicht geantwortet. Ist es an und im selben Netzwerk?"
 }

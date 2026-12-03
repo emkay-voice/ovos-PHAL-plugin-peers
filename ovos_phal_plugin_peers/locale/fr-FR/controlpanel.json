@@ -57,7 +57,7 @@
  "peers.add.note": "Scanne-le sur l'autre appareil, ou saisis-le là-bas sous \"Rejoindre la maison\".",
  "peers.join.title": "Rejoindre la maison",
  "peers.join.code": "Code",
- "peers.join.code.hint": "Le code d'un appareil qui est déjà dans la maison.",
+ "peers.join.code.hint": "Le code d'un appareil qui est déjà dans la maison – ou le lien de « Ajouter un Emkay » d'Emkay Home.",
  "peers.join.button": "Rejoindre",
  "peers.start.title": "Lancer la maison (sur le premier appareil)",
  "peers.start.button": "Lancer la maison",
@@ -87,5 +87,6 @@
  "peers.err.no_house": "Cet appareil n'est encore dans aucune maison. Lance la maison ou rejoins-en une d'abord.",
  "peers.err.unknown_offer": "Cet appareil ne connaît pas cela.",
  "peers.err.nothing_borrowed": "Cet appareil n'emprunte rien, il n'y a donc rien à essayer.",
+ "peers.err.link": "Ce lien a déjà servi ou a expiré. Crée-en un nouveau sur la page de la maison.",
  "peers.err.test": "Un appareil qui prête quelque chose n'a pas répondu. Est-il allumé et sur le même réseau ?"
 }
