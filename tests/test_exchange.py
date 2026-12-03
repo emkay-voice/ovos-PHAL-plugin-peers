@@ -92,3 +92,20 @@ def test_a_lender_refuses_what_it_does_not_offer(house):
     link.send("request", id="x1", message={"type": "speak", "data": {"utterance": "hi"}})
     assert got[-1] == {"v": 1, "op": "error", "id": "x1", "code": "not_offered"}
     assert house.pi_bus.last("speak") is None
+
+
+def test_guardian_hears_what_crossed_on_both_devices(house):
+    house.connect()
+    ask(house.tab_bus, "ovos.home.set", {"set": {"on": False}, "secret": "not in the log"})
+    out = house.tab_bus.last("ovos.network.request").data
+    came = house.pi_bus.last("ovos.network.request").data
+    assert out["direction"] == "out" and out["service"] == "Pi by the router" and out["status"] == 200
+    assert came["direction"] == "in" and came["service"] == "Bedroom tablet"
+    assert out["message"] == came["message"] == "ovos.home.set"
+    assert out["kind"] == "peer" and "not in the log" not in str(out) + str(came)
+
+
+def test_guardian_hears_a_lender_that_is_away(house):
+    house.tab.learn("pi", "Pi by the router", "ovos", [O.public(O.clean("ovos.home"))])
+    ask(house.tab_bus, "ovos.home.get")
+    assert house.tab_bus.last("ovos.network.request").data["status"] == 0

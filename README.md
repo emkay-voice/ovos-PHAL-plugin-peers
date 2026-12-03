@@ -36,6 +36,11 @@ the tablet.
   and no relay** – nobody outside the house learns that the devices meet.
   The devices exchange their connection offers through sealed files in the
   group's storage, so only the group can connect.
+- **Guardian sees what crosses.** Every request to or from another device is
+  sent as an `ovos.network.request` entry (`"kind": "peer"`, the device's name,
+  the message type, ok or not – never the data), so Guardian's *"what just
+  happened?"* can say which device was asked. What another device asked
+  *this* one is marked `"direction": "in"`: it didn't go out from here.
 - **When the lender is away**, peers answers for it (`peer_unavailable`, with
   the device's name), so the skill can say which device isn't answering.
 

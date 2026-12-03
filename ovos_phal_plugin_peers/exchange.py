@@ -18,6 +18,7 @@ namespace's events go to the devices that borrow it. A message with
 ``context.peers`` came from a peer and is never sent on again.
 """
 import threading
+import time
 import uuid
 
 from ovos_bus_client.message import Message
@@ -27,6 +28,8 @@ from ovos_phal_plugin_peers import offers as O
 from ovos_phal_plugin_peers.link import pack, unpack
 
 NAME = "ovos-PHAL-plugin-peers"
+#: what the network log (ovos-network-log, Guardian) hears
+NETWORK_LOG = "ovos.network.request"
 TEXT = {"peer_unavailable": "the device that lends this can't be reached",
         "peer_timeout": "the device that lends this didn't answer in time",
         "not_allowed": "this device may not do that there",
@@ -90,10 +93,12 @@ class Exchange:
             return
         if group is None or O.never(msg.msg_type):
             link.send("error", id=rid, code="not_offered")
+            self.note("in", link.device, msg.msg_type, False)
             return
         if group not in self.allowed(link.device, offer):
             LOG.info(f"{NAME}: {self._who(link.device)} may not {msg.msg_type} here")
             link.send("error", id=rid, code="not_allowed")
+            self.note("in", link.device, msg.msg_type, False)
             return
         timeout = min(max(float(frame.get("timeout_ms") or 0) / 1000, 1.0), 120.0) + 1
         timer = threading.Timer(timeout, lambda: self.serving.pop(rid, None))
@@ -116,6 +121,8 @@ class Exchange:
             link, timer = entry
             timer.cancel()
             link.send("response", id=rid, message={"type": message.msg_type, "data": message.data or {}})
+            asked = message.msg_type[:-len(".response")] if message.msg_type.endswith(".response") else message.msg_type
+            self.note("in", link.device, asked, (message.data or {}).get("ok", True) is not False)
 
     def _lender_event(self, message):
         if (message.context or {}).get("peers"):
@@ -181,6 +188,7 @@ class Exchange:
         if lender is None:
             return
         if link is None:
+            self.note("out", lender, message.msg_type, False)
             return self._fail(message, "peer_unavailable", lender)
         rid = uuid.uuid4().hex
         timer = threading.Timer(self.timeout, self._timed_out, (rid,))
@@ -201,12 +209,24 @@ class Exchange:
             return
         message, timer, lender = entry
         timer.cancel()
+        self.note("out", lender, message.msg_type, not error and (answer.get("data") or {}).get("ok", True) is not False)
         if error:
             return self._fail(message, error, lender)
         context = {"peers": {"from": lender}}
         reply = message.reply(answer.get("type") or message.msg_type + ".response", answer.get("data") or {})
         reply.context.update(context)
         self.bus.emit(reply)
+
+    def note(self, direction, device, msg_type, ok):
+        """One request to or from a peer, in the network log's format, so
+        Guardian can say "asked the Pi by the router to turn off a light".
+        Which device, which message type, ok or not - never the data.
+        ``direction`` "out": this device asked; "in": it was asked (nothing
+        left this device for that, so it isn't "sent out")."""
+        self.bus.emit(Message(NETWORK_LOG, {
+            "t": int(time.time() * 1000), "host": f"peer:{device}", "method": "PEER",
+            "status": 200 if ok else 0, "bytes": 0, "who": NAME, "kind": "peer",
+            "service": self._who(device), "peer": device, "direction": direction, "message": msg_type}))
 
     def _fail(self, message, code, lender):
         data = {"ok": False, "error": {"code": code, "message": TEXT.get(code, code),

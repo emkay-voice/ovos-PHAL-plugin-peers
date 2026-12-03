@@ -114,6 +114,10 @@ class AiortcConnector:
             for pc in list(self.pcs.values()):
                 await pc.close()
             self.pcs.clear()
+            # links closed just before may still be closing their connection
+            others = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+            if others:
+                await asyncio.wait(others, timeout=2)
         try:
             self._run(go())
         except Exception:
