@@ -168,3 +168,19 @@ def test_real_webrtc_through_the_storage(make, storage):
     while pc.bus.last("ovos.home.set.response") is None and time.time() < deadline:
         time.sleep(0.05)
     assert pc.bus.last("ovos.home.set.response").data["site"] == "office"
+
+
+def test_a_connector_given_later(make, storage):
+    """Emkay hands its connector (the page's WebRTC) over after the start."""
+    board = Switchboard()
+    pi = make("Pi", "a-pi", {"offer": ["ovos.home"]}, connector=board.connector("a-pi"))
+    tab = make("Tablet", "b-tab")
+    tab.connector = None                      # Emkay before the page is there
+    tab._has_locally = pi._has_locally = lambda ns: False
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    settle(pi, tab)
+    assert ask(tab.bus, "ovos.peers.get").data["connects"] is False and not tab.exchange.links
+    tab.use_connector(board.connector("b-tab"))
+    settle(pi, tab)
+    assert "a-pi" in tab.exchange.links

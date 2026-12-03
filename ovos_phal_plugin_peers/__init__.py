@@ -134,6 +134,17 @@ class PeersPlugin(PHALPlugin):
         for topic, handler in self.handlers:
             self.bus.on(topic, handler)
 
+    def use_connector(self, connector):
+        """Connect with this connector from now on. For a device whose
+        connector can only be made after the plugin started: in Emkay, the
+        browser page holds the WebRTC connections (a Web Worker has none)."""
+        if self.connector is not None and self.connector is not connector:
+            self.connector.close()
+        self.connector = connector
+        connector.on_link = self.exchange.add_link
+        for r in self.groups.values():
+            r.connector = connector
+
     # -- files of this device -------------------------------------------------
 
     def _load(self, name):
