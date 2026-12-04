@@ -168,25 +168,29 @@ same shape as the home: one contract, a manager, sources as plugins. Its own
 spec: [ovos-PHAL-plugin-calendar's SPEC.md](https://github.com/emkay-voice/ovos-PHAL-plugin-calendar/blob/main/SPEC.md).
 In short:
 
-- **Built on what OVOS has.** [ovos-skill-alerts](https://github.com/OpenVoiceOS/ovos-skill-alerts)
-  (in `ovos-core[skills-essential]` and in Emkay) already does reminders,
-  events and todo lists by voice and syncs them with CalDAV – but keeps them
-  in its own file, with no contract others can ask. Alerts stays the voice;
-  what comes is the layer under it, and alerts asking it when it is there
-  (proposed upstream).
+- **Working with what OVOS has.** [ovos-skill-alerts](https://github.com/OpenVoiceOS/ovos-skill-alerts)
+  (in `ovos-core[skills-essential]` and in Emkay) does alarms, timers,
+  reminders, events and todo lists by voice and syncs with CalDAV. It keeps
+  what rings and the device's own events and lists, and is the device's
+  source for the manager – through its bus messages (create and cancel:
+  OpenVoiceOS/ovos-skill-alerts#508), the way the coach uses the jam band.
+- **Our own skills** on the contract, for what alerts doesn't do:
+  ovos-skill-calendar (one answer from yours and the family's), ovos-skill-lists
+  (shared lists, ticked off on the screen), ovos-skill-school-schedule. A
+  reminder they set is set in alerts, so alerts rings it.
 - **The contract:** `ovos.calendar.*` (calendars, events) and `ovos.lists.*`
   (lists and their items), with the home contract's groups – *spørge* reads,
   *styre* may also add: a child's Emkay can see the family calendar and add
   to the shopping list without moving appointments, if the house says so.
-- **Sources:** local JSON files (built in, the default – works with nothing
-  set up and no network), a calendar address (ICS: school, sport, the bin
-  collection), CalDAV (Nextcloud, iCloud), Home Assistant's calendar and to-do
-  entities (which bring Google, Todoist, Bring! and more), and Google and
-  Microsoft directly last (OAuth: your own app keys).
+- **Sources:** alerts (the device's own – works with nothing set up and no
+  network), a calendar address (ICS: school, sport, the bin collection), Home
+  Assistant's calendar and to-do entities (which bring Google, Todoist, Bring!
+  and more), CalDAV directly (Nextcloud, iCloud), and Google and Microsoft
+  last (OAuth: your own app keys).
 - **The school timetable** is a calendar of kind `schedule`: a week of lessons
   per child, filled in on the panel page.
-- **Whose is where:** a person's own calendar and lists are the local source
-  on their devices, carried by My Emkay; the family's are the house's,
+- **Whose is where:** a person's own calendar and lists are alerts' on their
+  devices, carried by My Emkay; the family's are the house's,
   lent with peers. Their keys (CalDAV, Home Assistant, Google) are set on the
   house and never leave it.
 - **One answer:** an Emkay with a manager of its own has **the house** as one
@@ -208,8 +212,9 @@ In short:
 
 ## 7. Open
 
-- ~~The Emkay's calendar skill~~ – ovos-skill-alerts, asking the calendar
-  contract (part 5; the calendar SPEC's own open questions are there).
+- ~~The Emkay's calendar skill~~ – our own skills on the contract, working
+  with ovos-skill-alerts (part 5; the calendar SPEC's own open questions are
+  there).
 - ~~Whether `ovos-media-lender` can run OCP's search without OCP's player~~ –
   it doesn't need to: it loads the house's MediaProviders with OPM and asks
   them itself (3.2).
@@ -225,6 +230,7 @@ In short:
    it proves part 2.
 3. Music: `ovos.media` on the house (its MediaProviders searched,
    `/media/<token>`), then `ovos-media-provider-peer` on the Emkay.
-4. Calendar and lists: the manager with the local and ICS sources, peers'
-   presets and *alongside*, the proposal to ovos-skill-alerts; then CalDAV and
-   Home Assistant as sources, Google and Microsoft last.
+4. Calendar and lists: the manager with the alerts and ICS sources and the
+   timetables, peers' presets and *alongside*; the calendar, lists and
+   school-timetable skills; then Home Assistant and CalDAV as sources, Google
+   and Microsoft last.
