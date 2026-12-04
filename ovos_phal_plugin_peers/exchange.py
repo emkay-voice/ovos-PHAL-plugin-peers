@@ -25,7 +25,9 @@ has the namespace itself, and then only requests marked
 asking the house as one of its sources. Everything else stays here. A marked
 request for something nobody lends here is answered at once
 (``not_borrowed``), so the asker doesn't wait. The lender takes the mark off
-before the request is on its bus.
+before the request is on its bus. The answer to a marked request comes on
+``<answer type>.borrowed``, so nothing waiting for the device's own answer
+takes the lender's by mistake.
 """
 import threading
 import time
@@ -45,6 +47,12 @@ TEXT = {"peer_unavailable": "the device that lends this can't be reached",
         "not_allowed": "this device may not do that there",
         "not_offered": "that isn't offered there",
         "not_borrowed": "nothing here borrows that"}
+
+
+def reply_type(offer, message) -> str:
+    """The offer's answer type - with ``.borrowed`` for a request marked for a lender."""
+    t = O.answer_type(offer, message.msg_type)
+    return t + ".borrowed" if (message.context or {}).get("peers_borrow") is True else t
 
 
 class Exchange:
@@ -255,7 +263,7 @@ class Exchange:
             return self._fail(message, error, lender, offer)
         # the answer type is the offer's, never what the lender says it is:
         # a lender can't make this device emit anything but the answer
-        reply = message.reply(O.answer_type(offer, message.msg_type), answer.get("data") or {})
+        reply = message.reply(reply_type(offer, message), answer.get("data") or {})
         reply.context.update({"peers": {"from": lender}})
         self.bus.emit(reply)
 
@@ -276,7 +284,7 @@ class Exchange:
         LOG.info(f"{NAME}: {message.msg_type}: {code} ({self._who(lender)})")
         # marked like an answer from the lender: a skill that waits for the
         # lender's answer (and not one from this device) gets this too
-        reply = message.reply(O.answer_type(offer, message.msg_type), data)
+        reply = message.reply(reply_type(offer, message), data)
         reply.context.update({"peers": {"from": lender}})
         self.bus.emit(reply)
 

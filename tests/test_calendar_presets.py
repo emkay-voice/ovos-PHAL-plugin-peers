@@ -60,8 +60,11 @@ def test_borrowed_alongside_the_devices_own(house):
     assert own.data["events"] == [{"title": "Tandlæge"}] and "peers" not in own.context
     assert house.house_cal.asked == []
     # the device's manager asking the house as one of its sources
-    marked = ask(house.tab_bus, "ovos.calendar.events.get", {"start": "a", "end": "b"}, {"peers_borrow": True})
+    house.tab_bus.emit(Message("ovos.calendar.events.get", {"start": "a", "end": "b"}, {"peers_borrow": True}))
+    marked = house.tab_bus.last("ovos.calendar.events.get.response.borrowed")
     assert marked.data["events"] == [{"title": "Emils fodbold"}] and marked.context["peers"]["from"] == "pi"
+    # and not on the device's own answer type, where a skill may be waiting
+    assert house.tab_bus.last("ovos.calendar.events.get.response").data["events"] == [{"title": "Tandlæge"}]
     # the house got an ordinary request: the mark is taken off there
     assert "peers_borrow" not in house.house_cal.asked[-1].context
 
@@ -76,5 +79,6 @@ def test_a_device_without_its_own_borrows_it_all(house):
 def test_a_marked_request_with_no_lender_is_answered_at_once(house):
     FakeCalendar(house.tab_bus, "Tandlæge")
     house.tab.recompute()
-    got = ask(house.tab_bus, "ovos.calendar.calendars.get", {}, {"peers_borrow": True})
+    house.tab_bus.emit(Message("ovos.calendar.calendars.get", {}, {"peers_borrow": True}))
+    got = house.tab_bus.last("ovos.calendar.calendars.get.response.borrowed")
     assert got.data["error"]["code"] == "not_borrowed"
