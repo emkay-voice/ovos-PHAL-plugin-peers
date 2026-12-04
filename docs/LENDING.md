@@ -71,24 +71,35 @@ through a small contract of its own.
 
 | Request (group) | Data | Answer (`.response`) |
 |---|---|---|
-| `ovos.media.search` (read) | `{"phrase", "media_type"?, "lang"?}` | `{"results": [entry…]}` within 4 s |
-| `ovos.media.featured` (read) | `{"media_type"?}` | `{"results": [entry…]}` – for "play something" |
+| `ovos.media.search` (read) | `{"signals", "lang", "supported_playback_types"?, "blocked_genres"?, "region"?}` | `{"results": [release…]}` within 4 s |
+| `ovos.media.featured` (read) | `{"media_type"?, "lang"?}` | `{"results": [release…]}` – for "play something" |
 
-An entry is OCP's own media entry – `title`, `artist`, `album`, `image`,
-`duration`, `media_type`, `playback`, `match_confidence` – with `uri` an
-**https address on the house's own origin** (part 3.3).
+The request is a MediaProvider's own `search()` call over the bus
+(`ovos_plugin_manager.templates.media_provider`): `signals` is the query as
+mediavocab's `Signals`, the rest the request's environment, all as plain
+JSON. A release is mediavocab's `Release` as JSON (title, artist, album,
+image, duration, media type, playback, `match_confidence`, `uri`) – with
+`uri` an **https address on the house's own origin** (part 3.3).
 
-### 3.2 The two sides
+### 3.2 The two sides – MediaProviders, the new OCP way
 
-- **The house** runs `ovos-media-lender` (a small plugin in emkay_home): on
-  `ovos.media.search` it runs OCP's search on the house's own providers
-  (the house's OCP skills: local files, Jellyfin, a NAS share, radio), waits
-  the usual search time, and answers with the best results.
-- **The Emkay** has `ovos-skill-house-media`: an OCP skill named "Huset" that,
-  while `ovos.media` is borrowed, answers OCP's own search by asking
-  `ovos.media.search` and returning the results as its own. Emkay's OCP then
-  picks among them and its local results as usual, and plays it itself.
-  Not borrowed → the skill answers nothing.
+MediaProviders (`opm.media.provider`) are the in-process replacement for the
+old OCP search skills: the OCP pipeline loads them and asks each one to
+search (one method, `search(signals, …) -> [Release]`). Both sides are made
+of them – no OCP skill, and no OCP player in the house:
+
+- **The house** runs `ovos-media-lender` (a small plugin in emkay_home): it
+  loads the house's own MediaProviders with OPM (local files, Jellyfin, a NAS
+  share, radio …) and, on `ovos.media.search`, asks them itself and answers
+  with the best releases, their streams made into house addresses (3.3).
+  Only searching – nothing is played in the house.
+- **The Emkay** has `ovos-media-provider-peer`: a MediaProvider that, while
+  `ovos.media` is borrowed, searches by asking `ovos.media.search` and returns
+  the house's releases as its own (named after the lender, e.g. "Huset").
+  Emkay's OCP picks among them and its own providers' results as usual, and
+  plays it itself. Not borrowed, or the house away → `[]`, as a provider does
+  when it can't serve a query. Like ovos-peer-persona-plugin, it is for any
+  OVOS with peers, not only Emkay.
 
 ### 3.3 Streams the browser can play
 
@@ -197,8 +208,11 @@ the Emkay is open (part 7).
 
 - The Emkay's calendar skill: an existing OVOS one taught to ask the house too,
   or a small one of Emkay's own.
-- Whether `ovos-media-lender` can run OCP's search without OCP's player on the
-  house (it should only search).
+- ~~Whether `ovos-media-lender` can run OCP's search without OCP's player~~ –
+  it doesn't need to: it loads the house's MediaProviders with OPM and asks
+  them itself (3.2).
+- How a `Release` crosses as JSON: mediavocab's own serialisation, if it has
+  one, else a small one in the provider.
 - Tokens for streams: per track and 24 hours, or per search session.
 
 ## 8. Order of work
@@ -206,7 +220,7 @@ the Emkay is open (part 7).
 1. peers: `answers` in offers (part 2), and the `ovos.persona` preset.
 2. The persona: `ovos-skill-house-persona` and its switch – the smallest
    whole thing, and it proves part 2.
-3. Music: `ovos.media` on the house (search + `/media/<token>`), then
-   `ovos-skill-house-media` on the Emkay.
+3. Music: `ovos.media` on the house (its MediaProviders searched,
+   `/media/<token>`), then `ovos-media-provider-peer` on the Emkay.
 4. The family calendar: the house's CalDAV and `ovos.calendar`, then the
    Emkay's side.
