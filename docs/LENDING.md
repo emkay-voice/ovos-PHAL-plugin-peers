@@ -182,8 +182,9 @@ In short:
   (lists and their items), with the home contract's groups – *spørge* reads,
   *styre* may also add: a child's Emkay can see the family calendar and add
   to the shopping list without moving appointments, if the house says so.
-- **Sources:** `my` (yours – built in, on My Emkay's messages, so it follows
-  you to every Emkay of yours; works with nothing set up and no network),
+- **Sources:** `my` (yours – built in, on the device; with
+  ovos-calendar-plugin-sync it follows you to every Emkay of yours through My
+  Emkay, and the manager itself knows nothing of sync),
   what alerts holds, a calendar address (ICS: school, sport, the bin collection), Home
   Assistant's calendar and to-do entities (which bring Google, Todoist, Bring!
   and more), CalDAV directly (Nextcloud, iCloud), and Google and Microsoft
@@ -192,8 +193,8 @@ In short:
   school week, work shifts, training, whose turn it is to cook – filled in on
   the panel page.
 - **Whose is where:** a person's own calendars, lists and schedules are the
-  `my` source, carried by My Emkay to all their devices (alerts' own file
-  isn't); the family's are the house's,
+  `my` source, carried by My Emkay to all their devices
+  (ovos-calendar-plugin-sync; alerts' own file isn't); the family's are the house's,
   lent with peers. Their keys (CalDAV, Home Assistant, Google) are set on the
   house and never leave it. The house's stays in the house: a device away
   from home (the work PC) doesn't see it – not copied through My Emkay, for
