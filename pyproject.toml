@@ -40,6 +40,7 @@ test = ["pytest"]
 Homepage = "https://github.com/emkay-voice/ovos-PHAL-plugin-peers"
 Issues = "https://github.com/emkay-voice/ovos-PHAL-plugin-peers/issues"
 Emkay = "https://github.com/emkay-voice/emkay"
+Icon = "https://raw.githubusercontent.com/emkay-voice/ovos-PHAL-plugin-peers/dev/icon.png"
 
 [project.entry-points."opm.phal"]
 "ovos-PHAL-plugin-peers" = "ovos_phal_plugin_peers:PeersPlugin"

@@ -1,4 +1,4 @@
-# ovos-PHAL-plugin-peers
+# <img src='icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-PHAL-plugin-peers
 
 Several OpenVoiceOS devices that each **think for themselves**, but **borrow
 from each other** what they can't do themselves – over the LAN only, between
