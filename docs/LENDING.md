@@ -47,9 +47,8 @@ on `ovos.persona.answer`. An offer may now say so:
   the answer type too, so the skill waits for one type only.
 - Every answer from a lender – and peers' own answer for it – carries
   `context.peers.from`. That tells the house's answer from one made on the
-  device itself: an Emkay has ovos-persona in its own pipeline, which also
-  answers `ovos.persona.query` (with no response for a persona it doesn't
-  have).
+  device itself: a device with ovos-persona of its own also answers
+  `ovos.persona.query` (with no response for a persona it doesn't have).
 
 Two more fields, which the persona needs too:
 
@@ -218,8 +217,9 @@ the Emkay is open (part 7).
 ## 8. Order of work
 
 1. peers: `answers` in offers (part 2), and the `ovos.persona` preset.
-2. The persona: `ovos-skill-house-persona` and its switch – the smallest
-   whole thing, and it proves part 2.
+2. The persona: the Emkay's own persona asking the house's
+   (ovos-peer-persona-plugin) and its switch – the smallest whole thing, and
+   it proves part 2.
 3. Music: `ovos.media` on the house (its MediaProviders searched,
    `/media/<token>`), then `ovos-media-provider-peer` on the Emkay.
 4. The family calendar: the house's CalDAV and `ovos.calendar`, then the
