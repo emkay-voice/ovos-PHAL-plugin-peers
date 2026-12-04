@@ -202,8 +202,10 @@ In short:
   give the work PC that source directly.
 - **One answer:** an Emkay with a manager of its own has **the house** as one
   more source – so "hvad skal vi i dag?" answers once: *"I dag: tandlæge kl.
-  10 – og i familiekalenderen: Emils fodbold kl. 16"*. That needs offers lent
-  *alongside* a local namespace (peers' SPEC.md 2.3, planned).
+  10 – og i familiekalenderen: Emils fodbold kl. 16"*. Offers lent
+  *alongside* a local namespace do it (peers' SPEC.md 2.3): the presets
+  `ovos.calendar` and `ovos.lists` are, and the manager's built-in `house`
+  source asks with the mark.
 
 ## 6. In the menus
 

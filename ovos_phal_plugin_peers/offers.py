@@ -11,6 +11,9 @@ another answer type for it in ``answers`` (``ovos.persona.query`` is answered
 on ``ovos.persona.answer``). ``timeout`` is how long a request may take, in
 seconds (a large model thinks longer than a lamp turns off), and ``opt_in``
 says a device borrows the offer only when it is turned on there.
+``alongside`` says it is borrowed even by a device that has the namespace
+itself - then only for requests marked ``context.peers_borrow`` (its own
+calendar and the family's, answered as one; SPEC.md 2.3).
 
 Every message type in an offer must be inside its own namespace, and none of
 NEVER may be in it, whatever the configuration says.
@@ -74,6 +77,7 @@ PRESETS = {
         },
         "events": ["ovos.calendar.changed"],
         "groups": ["read", "control"],
+        "alongside": True,
     },
     "ovos.lists": {
         "ns": "ovos.lists",
@@ -86,6 +90,7 @@ PRESETS = {
         },
         "events": ["ovos.lists.changed"],
         "groups": ["read", "control"],
+        "alongside": True,
     },
 }
 
@@ -130,12 +135,14 @@ def clean(offer) -> dict:
     return {"ns": ns, "title": str(offer.get("title") or ns), "plugin": offer.get("plugin") or "",
             "requests": requests, "answers": answers,
             "events": [t for t in offer.get("events") or [] if ok(t)],
-            "groups": groups, "timeout": timeout, "opt_in": bool(offer.get("opt_in"))}
+            "groups": groups, "timeout": timeout, "opt_in": bool(offer.get("opt_in")),
+            "alongside": bool(offer.get("alongside"))}
 
 
 def public(offer: dict) -> dict:
     """What other devices are told about an offer."""
-    return {k: offer[k] for k in ("ns", "title", "requests", "answers", "events", "timeout", "opt_in")}
+    return {k: offer.get(k) for k in ("ns", "title", "requests", "answers", "events", "timeout", "opt_in",
+                                      "alongside")}
 
 
 def answer_type(offer: dict, msg_type: str) -> str:

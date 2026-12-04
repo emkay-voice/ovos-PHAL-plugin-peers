@@ -18,6 +18,14 @@ answer type the offer names for it (``answers``). The borrower puts it on its
 own bus as that type, whatever the lender called it. The offered
 namespace's events go to the devices that borrow it. A message with
 ``context.peers`` came from a peer and is never sent on again.
+
+Alongside: an offer marked ``alongside`` is borrowed even when this device
+has the namespace itself, and then only requests marked
+``context.peers_borrow: true`` go to the lender - the device's own manager
+asking the house as one of its sources. Everything else stays here. A marked
+request for something nobody lends here is answered at once
+(``not_borrowed``), so the asker doesn't wait. The lender takes the mark off
+before the request is on its bus.
 """
 import threading
 import time
@@ -35,7 +43,8 @@ NETWORK_LOG = "ovos.network.request"
 TEXT = {"peer_unavailable": "the device that lends this can't be reached",
         "peer_timeout": "the device that lends this didn't answer in time",
         "not_allowed": "this device may not do that there",
-        "not_offered": "that isn't offered there"}
+        "not_offered": "that isn't offered there",
+        "not_borrowed": "nothing here borrows that"}
 
 
 class Exchange:
@@ -61,6 +70,7 @@ class Exchange:
         self.known = {}            # device -> {"name", "kind", "group", "offers": {ns: offer}}
         self.wants = {}            # device -> set of ns it borrows from this device
         self.borrowed = {}         # ns -> lender device
+        self.alongside = set()     # ns borrowed next to this device's own: only marked requests go
         self.pending = {}          # request id -> (message, timer, lender, offer)
         self.serving = {}          # request id -> (link, timer, request type, answer type)
         self.offers = {}
@@ -111,6 +121,7 @@ class Exchange:
             self.serving[rid] = (link, timer, msg.msg_type, O.answer_type(offer, msg.msg_type))
         timer.start()
         context = dict(msg.context)
+        context.pop("peers_borrow", None)          # here it is an ordinary request
         context["peers"] = {"from": link.device, "request": rid}
         LOG.info(f"{NAME}: {msg.msg_type} for {self._who(link.device)}")
         self.bus.emit(Message(msg.msg_type, msg.data, context))
@@ -155,10 +166,15 @@ class Exchange:
                     continue
                 for ns, offer in info.get("offers", {}).items():
                     offered.setdefault(ns, []).append(d)
-            new = {}
+            new, alongside = {}, set()
             for ns, lenders in offered.items():
-                if ns in self.offers or self.has_locally(ns):
+                if ns in self.offers:
                     continue
+                if self.has_locally(ns):
+                    if not any(self.known[d]["offers"][ns].get("alongside") for d in lenders):
+                        continue
+                    alongside.add(ns)
+                    lenders = [d for d in lenders if self.known[d]["offers"][ns].get("alongside")]
                 cfg = self.borrow_cfg(ns) or {}
                 # an opt-in offer (the house's assistant) only when turned on here
                 opt_in = any(self.known[d]["offers"][ns].get("opt_in") for d in lenders)
@@ -176,27 +192,41 @@ class Exchange:
             types = set()
             for ns, d in new.items():
                 types.update(O.request_types(self.known[d]["offers"][ns]))
+            # marked requests are answered even when nothing is borrowed
+            for preset in O.PRESETS.values():
+                if preset.get("alongside"):
+                    types.update(O.request_types(O.clean(preset)))
             for t in self._borrow_types - types:
                 self.bus.remove(t, self._borrower_request)
             for t in types - self._borrow_types:
                 self.bus.on(t, self._borrower_request)
             self._borrow_types = types
-            moved = new != self.borrowed
+            moved = new != self.borrowed or alongside != self.alongside
             self.borrowed = new
+            self.alongside = alongside
         if moved:
             self.hello_all()
             self.changed()
 
     def _borrower_request(self, message):
-        if (message.context or {}).get("peers"):
+        context = message.context or {}
+        if context.get("peers"):
             return
+        marked = context.get("peers_borrow") is True
         with self.lock:
             ns = O.ns_of(message.msg_type, self.borrowed)
             lender = self.borrowed.get(ns) if ns else None
             link = self.links.get(lender)
             offer = self.known.get(lender, {}).get("offers", {}).get(ns) if lender else None
+            beside = ns in self.alongside
         if lender is None:
+            if marked:                              # for a lender, and there is none
+                preset = O.clean(next((p for p in O.PRESETS.values()
+                                       if message.msg_type.startswith(p["ns"] + ".")), None))
+                self._fail(message, "not_borrowed", None, preset)
             return
+        if beside and not marked:
+            return                                  # this device answers it itself
         if link is None:
             self.note("out", lender, message.msg_type, False)
             return self._fail(message, "peer_unavailable", lender, offer)
@@ -242,7 +272,7 @@ class Exchange:
 
     def _fail(self, message, code, lender, offer=None):
         data = {"ok": False, "error": {"code": code, "message": TEXT.get(code, code),
-                                       "peer": self._who(lender)}}
+                                       "peer": self._who(lender) if lender else ""}}
         LOG.info(f"{NAME}: {message.msg_type}: {code} ({self._who(lender)})")
         # marked like an answer from the lender: a skill that waits for the
         # lender's answer (and not one from this device) gets this too
@@ -366,6 +396,7 @@ class Exchange:
                             for d, i in sorted(self.known.items(), key=lambda x: x[1]["name"].lower())],
                 "offering": sorted(self.offers),
                 "borrowing": dict(self.borrowed),
+                "alongside": sorted(self.alongside),
             }
 
     def close(self):
