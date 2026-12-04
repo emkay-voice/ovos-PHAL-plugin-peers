@@ -193,7 +193,10 @@ In short:
 - **Whose is where:** a person's own calendar and lists are alerts' on their
   devices, carried by My Emkay; the family's are the house's,
   lent with peers. Their keys (CalDAV, Home Assistant, Google) are set on the
-  house and never leave it.
+  house and never leave it. The house's stays in the house: a device away
+  from home (the work PC) doesn't see it – not copied through My Emkay, for
+  now; a family whose calendar is in a service reachable from anywhere can
+  give the work PC that source directly.
 - **One answer:** an Emkay with a manager of its own has **the house** as one
   more source – so "hvad skal vi i dag?" answers once: *"I dag: tandlæge kl.
   10 – og i familiekalenderen: Emils fodbold kl. 16"*. That needs offers lent
