@@ -1,0 +1,175 @@
+# What the house lends – music, a persona, the family calendar
+
+Part two of peers: what is worth lending besides the home. Read
+[SPEC.md](../SPEC.md) first – this builds on its offers, groups, permits and
+privacy rules, and changes none of them.
+
+## 1. The rule
+
+**The house lends what belongs to the household, My Emkay carries what
+belongs to you, and the thinking stays on each Emkay.**
+
+An Emkay borrows a *tool* the browser doesn't have – hardware, the network,
+a key, a lot of compute – never the thinking itself:
+
+| Lend | Don't lend |
+|---|---|
+| a search the house can do (the NAS, Jellyfin) | the intent pipeline, or a "send everything to the house" fallback |
+| a question to a model the house can run | what was heard, or the session |
+| the household's accounts (the family calendar) | a person's own accounts – those are My Emkay's (sync), sealed between their own devices |
+| | state and settings – My Emkay's too |
+
+Every borrowed thing must fail gracefully: the house is off → Emkay says so in
+a sentence and does what it can itself (SPEC.md 3.2). Every borrowed request
+is in the network log (`ovos.network.request`, kind "peer"), so Guardian shows
+"sendt til huset" with what was sent.
+
+## 2. A change to peers: an offer names its answer
+
+Today a lender's answer is `<request>.response` (SPEC.md 3.1). OVOS has
+request/answer pairs that don't follow it – `ovos.persona.query` is answered
+on `ovos.persona.answer`. An offer may now say so:
+
+```json
+{"ns": "ovos.persona",
+ "requests": {"read": ["ovos.persona.query", "ovos.persona.list"]},
+ "answers": {"ovos.persona.query": "ovos.persona.answer"}}
+```
+
+- `answers` maps a request to its answer type; a request not in it is answered
+  on `<request>.response`, as now. The answer type must be in the offer's
+  namespace and not on NEVER.
+- The lender matches the answer to the request the way it does now (the
+  request id in the context); the borrower emits it with the answer type,
+  as `message.reply(type)`.
+
+## 3. Music: the house searches, Emkay plays
+
+`ovos.common_play.*` is on NEVER and stays there: OCP is the Emkay's own player
+and its own search. What the house lends is a **search of its own media**,
+through a small contract of its own.
+
+### 3.1 The contract (`ovos.media`)
+
+| Request (group) | Data | Answer (`.response`) |
+|---|---|---|
+| `ovos.media.search` (read) | `{"phrase", "media_type"?, "lang"?}` | `{"results": [entry…]}` within 4 s |
+| `ovos.media.featured` (read) | `{"media_type"?}` | `{"results": [entry…]}` – for "play something" |
+
+An entry is OCP's own media entry – `title`, `artist`, `album`, `image`,
+`duration`, `media_type`, `playback`, `match_confidence` – with `uri` an
+**https address on the house's own origin** (part 3.3).
+
+### 3.2 The two sides
+
+- **The house** runs `ovos-media-lender` (a small plugin in emkay_home): on
+  `ovos.media.search` it runs OCP's search on the house's own providers
+  (the house's OCP skills: local files, Jellyfin, a NAS share, radio), waits
+  the usual search time, and answers with the best results.
+- **The Emkay** has `ovos-skill-house-media`: an OCP skill named "Huset" that,
+  while `ovos.media` is borrowed, answers OCP's own search by asking
+  `ovos.media.search` and returning the results as its own. Emkay's OCP then
+  picks among them and its local results as usual, and plays it itself.
+  Not borrowed → the skill answers nothing.
+
+### 3.3 Streams the browser can play
+
+The browser plays from the house: an address it can reach, over https, with
+CORS. The house serves each result at
+`https://<house>/media/<token>` (Caddy → emkay_home), the token naming one
+track for 24 hours, so no share or Jellyfin key reaches the Emkay. Range
+requests work, so seeking does.
+
+### 3.4 Later: the house's speakers
+
+"Play in the living room" – the house plays it on its own outputs (Snapcast,
+a speaker on the Pi). A separate offer (`ovos.media.output`, control), not in
+this part.
+
+## 4. A persona: the house's model, only when Emkay gives up
+
+The house can run a large model (Ollama, on a GPU); a tablet can't.
+
+- **The house** lends `ovos.persona` (preset below), from its own
+  ovos-persona: `ovos.persona.query` → `ovos.persona.answer`
+  (OVOS-PERSONA-1 §8.5, stateless, bypassing its pipeline),
+  `ovos.persona.list` → `ovos.persona.list.response`.
+- **The Emkay** has `ovos-skill-house-persona`: a fallback skill, low priority
+  – reached only when no skill of the Emkay's own matched. It asks
+  `ovos.persona.query` with the utterance and speaks the answer. The Emkay's
+  own pipeline decides; the house only answers a question.
+- It is a choice, shown in **Hvor skal Emkay tænke?** under *Her på enheden*
+  as a third switch, off by default: *Spørg husets assistent, når jeg ikke
+  ved det* ("the text of what I asked is sent to the house").
+- The utterance's text leaves the device: Guardian shows it, and *Kun
+  lokalt* turns the switch off (the house is on the LAN, but it is still
+  another device).
+
+```python
+"ovos.persona": {
+    "ns": "ovos.persona", "title": "The house's assistant", "plugin": "ovos-persona",
+    "requests": {"read": ["ovos.persona.query", "ovos.persona.list"]},
+    "answers": {"ovos.persona.query": "ovos.persona.answer"},
+    "events": [], "groups": ["read"],
+}
+```
+
+## 5. The family calendar
+
+### 5.1 Whose calendar is where
+
+- **The family calendar** – shared by the household – is the house's. Its
+  key (CalDAV: Nextcloud, iCloud, Google's CalDAV) is set once on the house
+  page under *Hjemmet → Kalender* and never leaves the house.
+- **A person's own calendar** is theirs: set on one of their Emkays, carried
+  to their other Emkays by My Emkay, sealed. The house never sees it.
+  (Check: does sync carry a skill's secret settings today, and only sealed?)
+
+### 5.2 The contract (`ovos.calendar`)
+
+| Request (group) | Data | Answer |
+|---|---|---|
+| `ovos.calendar.events` (read) | `{"start", "end"}` (ISO) | `{"events": [{"title", "start", "end", "all_day", "where"?, "calendar"}]}` |
+| `ovos.calendar.calendars` (read) | `{}` | `{"calendars": [{"id", "title"}]}` |
+| `ovos.calendar.add` (control) | `{"title", "start", "end"?, "all_day"?, "calendar"?}` | `{"ok": true, "event"}` |
+
+The permits are the house's as for the home: *spørge* reads the family
+calendar, *styre* may also add to it – a child's Emkay can see it without
+writing in it.
+
+### 5.3 One answer
+
+The Emkay's calendar skill asks its own calendar and, while `ovos.calendar` is
+borrowed, the house's, and answers once: "I dag: tandlæge kl. 10 – og i
+familiekalenderen: Emils fodbold kl. 16". Private appointments never go to
+the house; only the family's come from it. Which calendar skill does this on
+the Emkay is open (part 7).
+
+## 6. In the menus
+
+- **Emkay ⚙ → Forbindelser → Huset**, when joined: what the house lends, one
+  line each – *Hjemmet · Musik · Kalender · Assistent* – with what this
+  Emkay may do with each.
+- **Hvor skal Emkay tænke?**: the persona switch (part 4); nothing else – music
+  and the calendar are simply there when the house lends them.
+- **The house page → Hjemmet**: the family calendar beside the home's sources;
+  **Emkays i huset**: per Emkay, what it may do with each offer (today only
+  the home).
+
+## 7. Open
+
+- The Emkay's calendar skill: an existing OVOS one taught to ask the house too,
+  or a small one of Emkay's own.
+- Whether `ovos-media-lender` can run OCP's search without OCP's player on the
+  house (it should only search).
+- Tokens for streams: per track and 24 hours, or per search session.
+
+## 8. Order of work
+
+1. peers: `answers` in offers (part 2), and the `ovos.persona` preset.
+2. The persona: `ovos-skill-house-persona` and its switch – the smallest
+   whole thing, and it proves part 2.
+3. Music: `ovos.media` on the house (search + `/media/<token>`), then
+   `ovos-skill-house-media` on the Emkay.
+4. The family calendar: the house's CalDAV and `ovos.calendar`, then the
+   Emkay's side.

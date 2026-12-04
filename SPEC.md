@@ -195,6 +195,12 @@ In mycroft.conf under `PHAL."ovos-PHAL-plugin-peers"`:
 
 **Never – on purpose:** a central device that everything goes through; forwarding the whole bus; anything for devices outside the group; a relay server run by Emkay.
 
+## 7.1 What else is worth lending
+
+Music, a persona and the family calendar – the house lends what belongs to
+the household, My Emkay carries what belongs to you, and the thinking stays
+on each Emkay: [docs/LENDING.md](docs/LENDING.md).
+
 ## 8. Open
 
 1. **The name.** *peers* says what it is but not what it's for. *hub* is taken in the home contract (the IKEA hub, the Hue bridge) and suggests a centre. *mesh* says how, not what. Other ideas: *neighbours* (devices helping each other), *lend*. In Emkay's own menu it can be words, not a name: *"My other devices can help"*.
