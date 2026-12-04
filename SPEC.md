@@ -60,6 +60,26 @@ An **offer** is a namespace a device lets the others use:
 - The user can turn borrowing off for any offer on a device ("the guest room tablet doesn't control the house").
 - **Alongside** *(the calendar and lists presets, [ovos-PHAL-plugin-calendar's SPEC.md](https://github.com/emkay-voice/ovos-PHAL-plugin-calendar/blob/main/SPEC.md) part 4)*. Some things a device has itself *and* wants the house's too: its own calendar and the family's, answered as one. An offer marked `"alongside": true` is borrowed even when the device has the namespace itself, but then peers forwards **only the requests that ask for it** – those with `context.peers_borrow: true` (not inside `context.peers`, which marks what came from a peer and is never sent on), sent by the device's own manager when it asks the house as one of its sources. Everything else on the device stays local, and the local manager never answers a request so marked (it is for the lender). The answer comes back as always, with `context.peers.from`. The answer to a marked request is put on `<answer type>.borrowed` (`ovos.calendar.events.get.response.borrowed`), so a skill waiting for the device's own answer never takes the lender's. A marked request for a namespace nothing here borrows is answered at once by peers with `not_borrowed`, so the asker never waits for a lender that isn't there. `ovos.peers.get` lists what is borrowed alongside (`alongside`). (The persona needed no such mark – a device's ovos-persona answers what isn't its own with nothing, and the asker takes only the lender's answer; LENDING.md part 4.)
 
+### 2.4 Addressed: to a named device, a room or everyone
+
+Lending has one lender per namespace. Some things are not lent but **sent**: a spoken message from the living room to the bedroom ([ovos-skill-intercom](https://github.com/emkay-voice/ovos-skill-intercom)), "say it in the kitchen", a reminder or a home alarm on every device ([emkay-home#50](https://github.com/emkay-voice/emkay-home/issues/50)). Here every device is both sender and receiver, so it is an offer of its own kind:
+
+```json
+{
+  "ns": "ovos.intercom",
+  "title": "Messages between the devices",
+  "addressed": true,
+  "requests": {"control": ["ovos.intercom.message"]},
+  "events": []
+}
+```
+
+- **`addressed: true`** – every device that has the offer both offers and borrows it; the one-lender rule (2.3) doesn't apply.
+- **Who it's for** is in `context.peers_to`: a device id, a device's name ("bedroom"), a room (when the house knows where each device stands), or `"all"`. A name matching no device is answered at once by peers with `not_found`, so the skill can say *"I don't know a bedroom"*.
+- **The answer** comes back from each receiver as always (`<type>.response`, with `context.peers.from`); for `"all"`, one answer per device, and peers ends with `ovos.peers.sent` `{id, delivered: [...], unreachable: [...]}`.
+- **Still never `speak`.** The message type is the skill's own; the skill on the receiving device decides to say it. A message is text to be spoken, never an utterance to be handled (part 5) – the intercom's boundary: it speaks messages, it never executes commands.
+- **Who may send** is set like any offer (part 5): the house may let the guest room tablet receive the house's announcements but not send to the bedroom.
+
 ## 3. On the bus
 
 ### 3.1 Forwarding
@@ -187,7 +207,7 @@ In mycroft.conf under `PHAL."ovos-PHAL-plugin-peers"`:
 
 **Next (0.2):**
 
-- **Saying things on another device** – an offer for "say it in the kitchen" and "say it on all devices", for reminders and home alarms (emkay-home#50).
+- **Saying things on another device** – addressed offers (2.4): the intercom, "say it in the kitchen" and "say it on all devices", for reminders and home alarms (emkay-home#50). One piece, used by all three.
 - **MIDI** – a device with a keyboard or a real synth lends `ovos.phal.midi.*`.
 - **A browser's senses** – a phone lends what [ovos-phal-plugin-browser](https://github.com/emkay-voice/ovos-phal-plugin-browser) can give (location, light, camera snapshot) to a Pi that has none – still off by default, and asked on the phone.
 - **Ask the others** – when nothing on this device can answer, an opt-in last step in the pipeline: *"I can't do that here – shall I ask the work PC?"*. Opt-in and last, because fallback by utterance is easily grabbed by solvers before it.
@@ -209,4 +229,5 @@ on each Emkay: [docs/LENDING.md](docs/LENDING.md).
 3. **The house's storage.** My Emkay's default is a private GitHub repository. For the house, the natural place is the house itself (Emkay Home or the lending device) – but a browser can only talk to it over https with a certificate it trusts, which is the problem WebRTC was chosen to avoid. Until that is solved, the house uses the same kinds of storage as My Emkay, set up by whoever sets up the house.
 4. **LAN without STUN, on real devices.** Chrome hides a device's local address behind a `.local` name. Between a browser and a normal OVOS this works (the OVOS gives its real address); between two browsers it depends on mDNS working on the network. Test on the S24, the Lenovo tablet and an iPhone before 0.1.
 5. **Plugins declaring their own offers.** Presets in peers are fine for a start. Later a plugin could ship an `offer.json` the way it ships a `controlpanel.json`.
+6. **Two browsers.** The intercom is mostly Emkay to Emkay – browser to browser, the case in 4 that depends on mDNS on the network. If that fails on real devices, can a device in the house (Emkay Home, or the OVOS lending the home) pass messages between two browsers? It is on the LAN and belongs to the house, so not a stranger's relay as in 4.2 – but it is a relay, and that needs deciding.
 6. **HiveMind.** Its protocol already has a `SHARED_BUS` message and mesh-like `PROPAGATE`/`ESCALATE`. Worth asking whether "lend a namespace, keep your own brain" could be a HiveMind mode rather than its own thing – after there is something working to show.
