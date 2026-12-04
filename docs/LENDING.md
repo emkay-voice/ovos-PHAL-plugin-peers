@@ -170,10 +170,10 @@ In short:
 
 - **Working with what OVOS has.** [ovos-skill-alerts](https://github.com/OpenVoiceOS/ovos-skill-alerts)
   (in `ovos-core[skills-essential]` and in Emkay) does alarms, timers,
-  reminders, events and todo lists by voice and syncs with CalDAV. It keeps
-  what rings and the device's own events and lists, and is the device's
-  source for the manager – through its bus messages (create and cancel:
-  OpenVoiceOS/ovos-skill-alerts#508), the way the coach uses the jam band.
+  reminders, events and todo lists by voice. It keeps what rings, on the
+  device, and is a source for what it holds; our skills set reminders in it
+  over the bus (create and cancel: OpenVoiceOS/ovos-skill-alerts#508), the
+  way the coach uses the jam band.
 - **Our own skills** on the contract, for what alerts doesn't do:
   ovos-skill-calendar (one answer from yours and the family's), ovos-skill-lists
   (shared lists, ticked off on the screen), ovos-skill-schedule. A
@@ -182,16 +182,18 @@ In short:
   (lists and their items), with the home contract's groups – *spørge* reads,
   *styre* may also add: a child's Emkay can see the family calendar and add
   to the shopping list without moving appointments, if the house says so.
-- **Sources:** alerts (the device's own – works with nothing set up and no
-  network), a calendar address (ICS: school, sport, the bin collection), Home
+- **Sources:** `my` (yours – built in, on My Emkay's messages, so it follows
+  you to every Emkay of yours; works with nothing set up and no network),
+  what alerts holds, a calendar address (ICS: school, sport, the bin collection), Home
   Assistant's calendar and to-do entities (which bring Google, Todoist, Bring!
   and more), CalDAV directly (Nextcloud, iCloud), and Google and Microsoft
   last (OAuth: your own app keys).
 - **Schedules** are calendars of kind `schedule`: a week that repeats – the
   school week, work shifts, training, whose turn it is to cook – filled in on
   the panel page.
-- **Whose is where:** a person's own calendar and lists are alerts' on their
-  devices, carried by My Emkay; the family's are the house's,
+- **Whose is where:** a person's own calendars, lists and schedules are the
+  `my` source, carried by My Emkay to all their devices (alerts' own file
+  isn't); the family's are the house's,
   lent with peers. Their keys (CalDAV, Home Assistant, Google) are set on the
   house and never leave it. The house's stays in the house: a device away
   from home (the work PC) doesn't see it – not copied through My Emkay, for
@@ -234,7 +236,6 @@ In short:
    it proves part 2.
 3. Music: `ovos.media` on the house (its MediaProviders searched,
    `/media/<token>`), then `ovos-media-provider-peer` on the Emkay.
-4. Calendar and lists: the manager with the alerts and ICS sources and the
-   schedules, peers' presets and *alongside*; the calendar, lists and
+4. Calendar and lists: the manager with the `my`, alerts and ICS sources, peers' presets and *alongside*; the calendar, lists and
    schedule skills; then Home Assistant and CalDAV as sources, Google
    and Microsoft last.
