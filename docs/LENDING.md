@@ -112,10 +112,18 @@ The house can run a large model (Ollama, on a GPU); a tablet can't.
   ovos-persona: `ovos.persona.query` → `ovos.persona.answer`
   (OVOS-PERSONA-1 §8.5, stateless, bypassing its pipeline),
   `ovos.persona.list` → `ovos.persona.list.response`.
-- **The Emkay** has `ovos-skill-house-persona`: a fallback skill, low priority
-  – reached only when no skill of the Emkay's own matched. It asks
-  `ovos.persona.query` with the utterance and speaks the answer. The Emkay's
-  own pipeline decides; the house only answers a question.
+- **The Emkay** gets a persona of its own that asks the house's – the OVOS
+  way, so any OVOS with peers can do the same:
+  [ovos-peer-persona-plugin](https://github.com/emkay-voice/ovos-peer-persona-plugin).
+  Its PHAL part makes each persona the house lends a persona on the Emkay
+  while `ovos.persona` is borrowed (a file in ovos-persona's personas folder,
+  registered at once with `ovos.persona.register`, OpenVoiceOS/ovos-persona#257);
+  its solver asks the house out of band and takes only the house's answer.
+  The Emkay's own ovos-persona then answers with it what nothing else on the
+  Emkay knew (`handle_fallback`, the house's persona as default; persona-low
+  before the low fallbacks), and it can be asked by name. The Emkay's own
+  pipeline decides; the house only answers a question. (First built as a
+  fallback skill, ovos-skill-house-persona – replaced by this.)
 - It is a choice, shown in **Hvor skal Emkay tænke?** under *Her på enheden*
   as a third switch, off by default: *Spørg husets assistent, når jeg ikke
   ved det* ("the text of what I asked is sent to the house").
@@ -133,17 +141,15 @@ The house can run a large model (Ollama, on a GPU); a tablet can't.
 }
 ```
 
-- **The switch is peers' borrowing.** Turning it on is
-  `ovos.peers.borrow.update {"ns": "ovos.persona", "borrow": true}`; off is
-  `false`. Until then nothing is borrowed (`opt_in`), and the skill answers
-  nothing.
-- **The skill** asks `ovos.persona.list` once, takes the house's persona (the
-  first the house lists, or `persona` in its settings to choose another), then
-  `ovos.persona.query {"persona_id", "utterance"}`, and only takes an answer
-  with `context.peers.from` (part 2). Repo:
-  [emkay-voice/ovos-skill-house-persona](https://github.com/emkay-voice/ovos-skill-house-persona).
-- **Kun lokalt** (`ovos.local_only {"enabled": true}`): the skill turns
+- **The switch is peers' borrowing.** `ovos.persona` is opt-in: nothing is
+  borrowed until `ovos.peers.borrow.update {"ns": "ovos.persona", "borrow":
+  true}`. In Emkay the switch also installs ovos-persona and the plugin (Emkay
+  doesn't ship ovos-persona: it slows the start) and takes them out again
+  when turned off (emkay-voice/emkay#204).
+- **Kun lokalt** (`ovos.local_only {"enabled": true}`): the plugin turns
   borrowing off, so the switch is off when local only ends.
+- **The house** writes its persona and lends `ovos.persona` when its assistant
+  is turned on on the house page (emkay-home#64) – off by default.
 
 ## 5. The family calendar
 
