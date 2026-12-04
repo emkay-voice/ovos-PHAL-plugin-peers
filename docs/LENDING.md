@@ -1,4 +1,4 @@
-# What the house lends – music, a persona, the family calendar
+# What the house lends – music, a persona, the calendar and lists
 
 Part two of peers: what is worth lending besides the home. Read
 [SPEC.md](../SPEC.md) first – this builds on its offers, groups, permits and
@@ -161,36 +161,38 @@ The house can run a large model (Ollama, on a GPU); a tablet can't.
 - **The house** writes its persona and lends `ovos.persona` when its assistant
   is turned on on the house page (emkay-home#64) – off by default.
 
-## 5. The family calendar
+## 5. The calendar, the lists and the school timetable
 
-### 5.1 Whose calendar is where
+The family calendar, the shopping list and the children's timetables – the
+same shape as the home: one contract, a manager, sources as plugins. Its own
+spec: [ovos-PHAL-plugin-calendar's SPEC.md](https://github.com/emkay-voice/ovos-PHAL-plugin-calendar/blob/main/SPEC.md).
+In short:
 
-- **The family calendar** – shared by the household – is the house's. Its
-  key (CalDAV: Nextcloud, iCloud, Google's CalDAV) is set once on the house
-  page under *Hjemmet → Kalender* and never leaves the house.
-- **A person's own calendar** is theirs: set on one of their Emkays, carried
-  to their other Emkays by My Emkay, sealed. The house never sees it.
-  (Check: does sync carry a skill's secret settings today, and only sealed?)
-
-### 5.2 The contract (`ovos.calendar`)
-
-| Request (group) | Data | Answer |
-|---|---|---|
-| `ovos.calendar.events` (read) | `{"start", "end"}` (ISO) | `{"events": [{"title", "start", "end", "all_day", "where"?, "calendar"}]}` |
-| `ovos.calendar.calendars` (read) | `{}` | `{"calendars": [{"id", "title"}]}` |
-| `ovos.calendar.add` (control) | `{"title", "start", "end"?, "all_day"?, "calendar"?}` | `{"ok": true, "event"}` |
-
-The permits are the house's as for the home: *spørge* reads the family
-calendar, *styre* may also add to it – a child's Emkay can see it without
-writing in it.
-
-### 5.3 One answer
-
-The Emkay's calendar skill asks its own calendar and, while `ovos.calendar` is
-borrowed, the house's, and answers once: "I dag: tandlæge kl. 10 – og i
-familiekalenderen: Emils fodbold kl. 16". Private appointments never go to
-the house; only the family's come from it. Which calendar skill does this on
-the Emkay is open (part 7).
+- **Built on what OVOS has.** [ovos-skill-alerts](https://github.com/OpenVoiceOS/ovos-skill-alerts)
+  (in `ovos-core[skills-essential]` and in Emkay) already does reminders,
+  events and todo lists by voice and syncs them with CalDAV – but keeps them
+  in its own file, with no contract others can ask. Alerts stays the voice;
+  what comes is the layer under it, and alerts asking it when it is there
+  (proposed upstream).
+- **The contract:** `ovos.calendar.*` (calendars, events) and `ovos.lists.*`
+  (lists and their items), with the home contract's groups – *spørge* reads,
+  *styre* may also add: a child's Emkay can see the family calendar and add
+  to the shopping list without moving appointments, if the house says so.
+- **Sources:** local JSON files (built in, the default – works with nothing
+  set up and no network), a calendar address (ICS: school, sport, the bin
+  collection), CalDAV (Nextcloud, iCloud), Home Assistant's calendar and to-do
+  entities (which bring Google, Todoist, Bring! and more), and Google and
+  Microsoft directly last (OAuth: your own app keys).
+- **The school timetable** is a calendar of kind `schedule`: a week of lessons
+  per child, filled in on the panel page.
+- **Whose is where:** a person's own calendar and lists are the local source
+  on their devices, carried by My Emkay; the family's are the house's,
+  lent with peers. Their keys (CalDAV, Home Assistant, Google) are set on the
+  house and never leave it.
+- **One answer:** an Emkay with a manager of its own has **the house** as one
+  more source – so "hvad skal vi i dag?" answers once: *"I dag: tandlæge kl.
+  10 – og i familiekalenderen: Emils fodbold kl. 16"*. That needs offers lent
+  *alongside* a local namespace (peers' SPEC.md 2.3, planned).
 
 ## 6. In the menus
 
@@ -199,14 +201,15 @@ the Emkay is open (part 7).
   Emkay may do with each.
 - **Hvor skal Emkay tænke?**: the persona switch (part 4); nothing else – music
   and the calendar are simply there when the house lends them.
-- **The house page → Hjemmet**: the family calendar beside the home's sources;
+- **The house page → Hjemmet**: the calendar's and lists' sources beside the
+  home's;
   **Emkays i huset**: per Emkay, what it may do with each offer (today only
   the home).
 
 ## 7. Open
 
-- The Emkay's calendar skill: an existing OVOS one taught to ask the house too,
-  or a small one of Emkay's own.
+- ~~The Emkay's calendar skill~~ – ovos-skill-alerts, asking the calendar
+  contract (part 5; the calendar SPEC's own open questions are there).
 - ~~Whether `ovos-media-lender` can run OCP's search without OCP's player~~ –
   it doesn't need to: it loads the house's MediaProviders with OPM and asks
   them itself (3.2).
@@ -222,5 +225,6 @@ the Emkay is open (part 7).
    it proves part 2.
 3. Music: `ovos.media` on the house (its MediaProviders searched,
    `/media/<token>`), then `ovos-media-provider-peer` on the Emkay.
-4. The family calendar: the house's CalDAV and `ovos.calendar`, then the
-   Emkay's side.
+4. Calendar and lists: the manager with the local and ICS sources, peers'
+   presets and *alongside*, the proposal to ovos-skill-alerts; then CalDAV and
+   Home Assistant as sources, Google and Microsoft last.
