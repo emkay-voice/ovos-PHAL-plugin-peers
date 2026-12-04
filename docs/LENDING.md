@@ -161,9 +161,9 @@ The house can run a large model (Ollama, on a GPU); a tablet can't.
 - **The house** writes its persona and lends `ovos.persona` when its assistant
   is turned on on the house page (emkay-home#64) – off by default.
 
-## 5. The calendar, the lists and the school timetable
+## 5. The calendar, the lists and schedules
 
-The family calendar, the shopping list and the children's timetables – the
+The family calendar, the shopping list and the household's schedules – the
 same shape as the home: one contract, a manager, sources as plugins. Its own
 spec: [ovos-PHAL-plugin-calendar's SPEC.md](https://github.com/emkay-voice/ovos-PHAL-plugin-calendar/blob/main/SPEC.md).
 In short:
@@ -176,7 +176,7 @@ In short:
   OpenVoiceOS/ovos-skill-alerts#508), the way the coach uses the jam band.
 - **Our own skills** on the contract, for what alerts doesn't do:
   ovos-skill-calendar (one answer from yours and the family's), ovos-skill-lists
-  (shared lists, ticked off on the screen), ovos-skill-school-schedule. A
+  (shared lists, ticked off on the screen), ovos-skill-schedule. A
   reminder they set is set in alerts, so alerts rings it.
 - **The contract:** `ovos.calendar.*` (calendars, events) and `ovos.lists.*`
   (lists and their items), with the home contract's groups – *spørge* reads,
@@ -187,8 +187,9 @@ In short:
   Assistant's calendar and to-do entities (which bring Google, Todoist, Bring!
   and more), CalDAV directly (Nextcloud, iCloud), and Google and Microsoft
   last (OAuth: your own app keys).
-- **The school timetable** is a calendar of kind `schedule`: a week of lessons
-  per child, filled in on the panel page.
+- **Schedules** are calendars of kind `schedule`: a week that repeats – the
+  school week, work shifts, training, whose turn it is to cook – filled in on
+  the panel page.
 - **Whose is where:** a person's own calendar and lists are alerts' on their
   devices, carried by My Emkay; the family's are the house's,
   lent with peers. Their keys (CalDAV, Home Assistant, Google) are set on the
@@ -231,6 +232,6 @@ In short:
 3. Music: `ovos.media` on the house (its MediaProviders searched,
    `/media/<token>`), then `ovos-media-provider-peer` on the Emkay.
 4. Calendar and lists: the manager with the alerts and ICS sources and the
-   timetables, peers' presets and *alongside*; the calendar, lists and
-   school-timetable skills; then Home Assistant and CalDAV as sources, Google
+   schedules, peers' presets and *alongside*; the calendar, lists and
+   schedule skills; then Home Assistant and CalDAV as sources, Google
    and Microsoft last.
