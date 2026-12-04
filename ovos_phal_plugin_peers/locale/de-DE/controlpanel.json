@@ -25,6 +25,7 @@
  "peers.kind.browser": "Emkay in einem Browser",
  "peers.kind.ovos": "OpenVoiceOS",
  "peers.offer.ovos_home": "Das Zuhause – Licht, Heizung, Sensoren",
+ "peers.offer.ovos_persona": "Der Assistent des Hauses – ein Modell, das das Haus ausführt",
  "peers.lend.title": "Was dieses Gerät verleiht",
  "peers.lend.lent": "An die anderen verliehen",
  "peers.lend.notLent": "Kann verliehen werden",

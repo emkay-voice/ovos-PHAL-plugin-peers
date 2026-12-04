@@ -48,7 +48,7 @@ An **offer** is a namespace a device lets the others use:
 }
 ```
 
-- **`requests`** are message types a borrower may send, grouped by what they allow. The groups are the home contract's own (2.6): `read`, `control`, `admin`. Each request is answered with `<type>.response`.
+- **`requests`** are message types a borrower may send, grouped by what they allow. The groups are the home contract's own (2.6): `read`, `control`, `admin`. Each request is answered with `<type>.response` – or the type named for it in **`answers`** (`{"ovos.persona.query": "ovos.persona.answer"}`), for OVOS contracts that answer otherwise. An offer may also give a **`timeout`** (seconds) and be **`opt_in`** (borrowed only when turned on). See [docs/LENDING.md](docs/LENDING.md) part 2.
 - **`events`** are message types the offering device sends on to everyone who borrows the offer.
 - **`admin` is never offered by default.** Pairing a hub, renaming rooms and the like are done on the device itself, in its control panel.
 - **Presets** in the plugin cover the contracts we know (`ovos.home` first). Anything else is written in mycroft.conf (part 6). Later a plugin may ship its own offer (part 8).

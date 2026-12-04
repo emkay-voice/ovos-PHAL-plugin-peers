@@ -25,6 +25,7 @@
  "peers.kind.browser": "Emkay nabigatzaile batean",
  "peers.kind.ovos": "OpenVoiceOS",
  "peers.offer.ovos_home": "Etxea: argiak, berogailua, sentsoreak",
+ "peers.offer.ovos_persona": "Etxeko laguntzailea: etxeak exekutatzen duen eredua",
  "peers.lend.title": "Gailu honek mailegatzen duena",
  "peers.lend.lent": "Besteei mailegatua",
  "peers.lend.notLent": "Maileguan eman daiteke",

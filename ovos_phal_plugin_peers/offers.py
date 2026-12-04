@@ -6,6 +6,12 @@ An offer is one namespace of bus messages another device may use here:
      "requests": {"read": [...], "control": [...], "admin": [...]},
      "events": [...]}
 
+A request is answered on ``<request>.response``, unless the offer names
+another answer type for it in ``answers`` (``ovos.persona.query`` is answered
+on ``ovos.persona.answer``). ``timeout`` is how long a request may take, in
+seconds (a large model thinks longer than a lamp turns off), and ``opt_in``
+says a device borrows the offer only when it is turned on there.
+
 Every message type in an offer must be inside its own namespace, and none of
 NEVER may be in it, whatever the configuration says.
 """
@@ -39,6 +45,20 @@ PRESETS = {
         "events": ["ovos.home.changed", "ovos.home.updated", "ovos.home.event"],
         "groups": ["read", "control"],
     },
+    # the house's model, asked only when an Emkay gives up (docs/LENDING.md part 4):
+    # OVOS-PERSONA-1 §8.5/§8.7, stateless and outside the house's pipeline. The
+    # text of what was asked crosses, so nobody borrows it unless turned on
+    "ovos.persona": {
+        "ns": "ovos.persona",
+        "title": "The house's assistant",
+        "plugin": "ovos-persona",
+        "requests": {"read": ["ovos.persona.query", "ovos.persona.list"]},
+        "answers": {"ovos.persona.query": "ovos.persona.answer"},
+        "events": [],
+        "groups": ["read"],
+        "timeout": 30,
+        "opt_in": True,
+    },
 }
 
 
@@ -69,15 +89,31 @@ def clean(offer) -> dict:
         return True
 
     requests = {g: [t for t in (offer.get("requests") or {}).get(g, []) if ok(t)] for g in GROUPS}
+    asked = {t for g in GROUPS for t in requests[g]}
+    answers = {}
+    for t, a in (offer.get("answers") or {}).items():
+        if t in asked and ok(a) and a not in asked:
+            answers[t] = a
     groups = [g for g in (offer.get("groups") or ["read", "control"]) if g in GROUPS]
+    try:
+        timeout = min(max(float(offer.get("timeout") or 0), 0.0), 120.0) or None
+    except (TypeError, ValueError):
+        timeout = None
     return {"ns": ns, "title": str(offer.get("title") or ns), "plugin": offer.get("plugin") or "",
-            "requests": requests, "events": [t for t in offer.get("events") or [] if ok(t)],
-            "groups": groups}
+            "requests": requests, "answers": answers,
+            "events": [t for t in offer.get("events") or [] if ok(t)],
+            "groups": groups, "timeout": timeout, "opt_in": bool(offer.get("opt_in"))}
 
 
 def public(offer: dict) -> dict:
     """What other devices are told about an offer."""
-    return {k: offer[k] for k in ("ns", "title", "requests", "events")}
+    return {k: offer[k] for k in ("ns", "title", "requests", "answers", "events", "timeout", "opt_in")}
+
+
+def answer_type(offer: dict, msg_type: str) -> str:
+    """The type a request is answered on: ``<request>.response``, or what
+    the offer names for it in ``answers``."""
+    return ((offer or {}).get("answers") or {}).get(msg_type) or msg_type + ".response"
 
 
 def group_of(offer: dict, msg_type: str):

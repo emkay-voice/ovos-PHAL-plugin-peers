@@ -25,6 +25,7 @@
  "peers.kind.browser": "Emkay in a browser",
  "peers.kind.ovos": "OpenVoiceOS",
  "peers.offer.ovos_home": "The home – lights, heat, sensors",
+ "peers.offer.ovos_persona": "The house's assistant – a model the house runs",
  "peers.lend.title": "What this device lends",
  "peers.lend.lent": "Lent to the others",
  "peers.lend.notLent": "Can be lent",

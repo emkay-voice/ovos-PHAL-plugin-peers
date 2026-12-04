@@ -37,7 +37,8 @@ Configuration, in mycroft.conf under PHAL.ovos-PHAL-plugin-peers:
 
     offer           []: presets ("ovos.home") or names of custom_offers this device lends
     offer_groups    {ns: ["read", "control"]}: what the others may do with it
-    custom_offers   [{"ns", "title", "requests": {group: [types]}, "events": [types]}]
+    custom_offers   [{"ns", "title", "requests": {group: [types]}, "events": [types],
+                      "answers"?: {request: answer type}, "timeout"?: s, "opt_in"?: bool}]
     borrow          {ns: {"enabled": true, "from": device id or null}}
     interval        30: seconds between looks at the groups' storage
     timeout         5: seconds a request may take on the lending device
@@ -261,7 +262,7 @@ class PeersPlugin(PHALPlugin):
                 ask = (preset["requests"].get("read") or [None])[0]
                 if ask:
                     answer = self.bus.wait_for_response(Message(ask, {}, {"peers": {"probe": True}}),
-                                                        ask + ".response", timeout=PROBE)
+                                                        O.answer_type(preset, ask), timeout=PROBE)
                     here = answer is not None
             if self._local.get(ns) != here:
                 self._local[ns] = here
@@ -476,8 +477,8 @@ class PeersPlugin(PHALPlugin):
             reads = (offer or {}).get("requests", {}).get("read") or []
             if not reads:
                 continue
-            answer = self.bus.wait_for_response(Message(reads[0], {}),
-                                                reads[0] + ".response", timeout=ex.timeout + 1)
+            answer = self.bus.wait_for_response(Message(reads[0], {}), O.answer_type(offer, reads[0]),
+                                                timeout=((offer or {}).get("timeout") or ex.timeout) + 1)
             data = answer.data if answer else {}
             if not answer or data.get("ok") is False:
                 failed.append(ex.known.get(lender, {}).get("name", lender))

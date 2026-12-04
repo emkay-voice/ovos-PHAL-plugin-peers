@@ -13,7 +13,9 @@ itself (``peer_unavailable``, ``peer_timeout``, ``not_allowed``).
 
 Lending: a request from a device is put on the local bus with its context
 (``site_id`` and all) plus ``context.peers = {"from", "request"}``, and the
-first ``<type>.response`` carrying that request id goes back. The offered
+first answer carrying that request id goes back - ``<type>.response``, or the
+answer type the offer names for it (``answers``). The borrower puts it on its
+own bus as that type, whatever the lender called it. The offered
 namespace's events go to the devices that borrow it. A message with
 ``context.peers`` came from a peer and is never sent on again.
 """
@@ -41,7 +43,8 @@ class Exchange:
                  borrow=None, allowed=None, has_locally=None, changed=None):
         """
         offers      {ns: clean offer} this device lends
-        borrow      (ns) -> {"enabled": bool, "from": device id or None}
+        borrow      (ns) -> {"enabled"?: bool, "from": device id or None}
+                    (no "enabled": borrowed, unless the offer is opt-in)
         allowed     (device, offer) -> groups that device may use here
         has_locally (ns) -> True when something here answers ns (never borrow it)
         changed     () -> called when devices, links or borrowing changed
@@ -49,7 +52,7 @@ class Exchange:
         self.bus = bus
         self.device, self.name, self.kind = device, name, kind
         self.timeout = timeout
-        self.borrow_cfg = borrow or (lambda ns: {"enabled": True, "from": None})
+        self.borrow_cfg = borrow or (lambda ns: {"from": None})
         self.allowed = allowed or (lambda device, offer: set(offer["groups"]))
         self.has_locally = has_locally or (lambda ns: False)
         self.changed = changed or (lambda: None)
@@ -58,8 +61,8 @@ class Exchange:
         self.known = {}            # device -> {"name", "kind", "group", "offers": {ns: offer}}
         self.wants = {}            # device -> set of ns it borrows from this device
         self.borrowed = {}         # ns -> lender device
-        self.pending = {}          # request id -> (message, timer, lender)
-        self.serving = {}          # request id -> (link, timer)
+        self.pending = {}          # request id -> (message, timer, lender, offer)
+        self.serving = {}          # request id -> (link, timer, request type, answer type)
         self.offers = {}
         self._lend_handlers = []
         self._borrow_types = set()
@@ -74,8 +77,9 @@ class Exchange:
             self._lend_handlers = []
             self.offers = dict(offers)
             for offer in self.offers.values():
-                for t in O.request_types(offer):
-                    self._lend_handlers.append((t + ".response", self._lender_response))
+                # two requests may share an answer type: listen once
+                for a in dict.fromkeys(O.answer_type(offer, t) for t in O.request_types(offer)):
+                    self._lend_handlers.append((a, self._lender_response))
                 for t in offer["events"]:
                     self._lend_handlers.append((t, self._lender_event))
             for topic, handler in self._lend_handlers:
@@ -104,7 +108,7 @@ class Exchange:
         timer = threading.Timer(timeout, lambda: self.serving.pop(rid, None))
         timer.daemon = True
         with self.lock:
-            self.serving[rid] = (link, timer)
+            self.serving[rid] = (link, timer, msg.msg_type, O.answer_type(offer, msg.msg_type))
         timer.start()
         context = dict(msg.context)
         context["peers"] = {"from": link.device, "request": rid}
@@ -116,13 +120,16 @@ class Exchange:
         if not rid:
             return
         with self.lock:
-            entry = self.serving.pop(rid, None)
-        if entry:
-            link, timer = entry
-            timer.cancel()
-            link.send("response", id=rid, message={"type": message.msg_type, "data": message.data or {}})
-            asked = message.msg_type[:-len(".response")] if message.msg_type.endswith(".response") else message.msg_type
-            self.note("in", link.device, asked, (message.data or {}).get("ok", True) is not False)
+            entry = self.serving.get(rid)
+            # only the answer to this request: another reply with the same
+            # context (an answer type shared by two requests) is not it
+            if not entry or entry[3] != message.msg_type:
+                return
+            del self.serving[rid]
+        link, timer, asked, _ = entry
+        timer.cancel()
+        link.send("response", id=rid, message={"type": message.msg_type, "data": message.data or {}})
+        self.note("in", link.device, asked, (message.data or {}).get("ok", True) is not False)
 
     def _lender_event(self, message):
         if (message.context or {}).get("peers"):
@@ -153,7 +160,9 @@ class Exchange:
                 if ns in self.offers or self.has_locally(ns):
                     continue
                 cfg = self.borrow_cfg(ns) or {}
-                if cfg.get("enabled", True) is False:
+                # an opt-in offer (the house's assistant) only when turned on here
+                opt_in = any(self.known[d]["offers"][ns].get("opt_in") for d in lenders)
+                if not cfg.get("enabled", not opt_in):
                     continue
                 # My devices first, then the house
                 order = sorted(lenders, key=lambda d: (self.known[d].get("group") != "mine", d))
@@ -185,18 +194,20 @@ class Exchange:
             ns = O.ns_of(message.msg_type, self.borrowed)
             lender = self.borrowed.get(ns) if ns else None
             link = self.links.get(lender)
+            offer = self.known.get(lender, {}).get("offers", {}).get(ns) if lender else None
         if lender is None:
             return
         if link is None:
             self.note("out", lender, message.msg_type, False)
-            return self._fail(message, "peer_unavailable", lender)
+            return self._fail(message, "peer_unavailable", lender, offer)
         rid = uuid.uuid4().hex
-        timer = threading.Timer(self.timeout, self._timed_out, (rid,))
+        timeout = (offer or {}).get("timeout") or self.timeout
+        timer = threading.Timer(timeout, self._timed_out, (rid,))
         timer.daemon = True
         with self.lock:
-            self.pending[rid] = (message, timer, lender)
+            self.pending[rid] = (message, timer, lender, offer)
         timer.start()
-        if not link.send("request", id=rid, message=pack(message), timeout_ms=int(self.timeout * 1000)):
+        if not link.send("request", id=rid, message=pack(message), timeout_ms=int(timeout * 1000)):
             self._finish(rid, error="peer_unavailable")
 
     def _timed_out(self, rid):
@@ -207,14 +218,15 @@ class Exchange:
             entry = self.pending.pop(rid, None)
         if not entry:
             return
-        message, timer, lender = entry
+        message, timer, lender, offer = entry
         timer.cancel()
         self.note("out", lender, message.msg_type, not error and (answer.get("data") or {}).get("ok", True) is not False)
         if error:
-            return self._fail(message, error, lender)
-        context = {"peers": {"from": lender}}
-        reply = message.reply(answer.get("type") or message.msg_type + ".response", answer.get("data") or {})
-        reply.context.update(context)
+            return self._fail(message, error, lender, offer)
+        # the answer type is the offer's, never what the lender says it is:
+        # a lender can't make this device emit anything but the answer
+        reply = message.reply(O.answer_type(offer, message.msg_type), answer.get("data") or {})
+        reply.context.update({"peers": {"from": lender}})
         self.bus.emit(reply)
 
     def note(self, direction, device, msg_type, ok):
@@ -228,11 +240,15 @@ class Exchange:
             "status": 200 if ok else 0, "bytes": 0, "who": NAME, "kind": "peer",
             "service": self._who(device), "peer": device, "direction": direction, "message": msg_type}))
 
-    def _fail(self, message, code, lender):
+    def _fail(self, message, code, lender, offer=None):
         data = {"ok": False, "error": {"code": code, "message": TEXT.get(code, code),
                                        "peer": self._who(lender)}}
         LOG.info(f"{NAME}: {message.msg_type}: {code} ({self._who(lender)})")
-        self.bus.emit(message.reply(message.msg_type + ".response", data))
+        # marked like an answer from the lender: a skill that waits for the
+        # lender's answer (and not one from this device) gets this too
+        reply = message.reply(O.answer_type(offer, message.msg_type), data)
+        reply.context.update({"peers": {"from": lender}})
+        self.bus.emit(reply)
 
     def _borrower_event(self, link, frame):
         msg = unpack(frame.get("message") or {})
@@ -295,7 +311,7 @@ class Exchange:
             if self.links.get(link.device) is link:
                 del self.links[link.device]
             self.wants.pop(link.device, None)
-            lost = [rid for rid, (_, _, d) in self.pending.items() if d == link.device]
+            lost = [rid for rid, (_, _, d, _) in self.pending.items() if d == link.device]
         for rid in lost:
             self._finish(rid, error="peer_unavailable")
         self.recompute()
@@ -359,6 +375,6 @@ class Exchange:
             link.on_close = None
             link.close()
         with self.lock:
-            for _, timer, _ in self.pending.values():
+            for _, timer, _, _ in self.pending.values():
                 timer.cancel()
             self.pending.clear()

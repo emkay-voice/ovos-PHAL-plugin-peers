@@ -41,7 +41,25 @@ on `ovos.persona.answer`. An offer may now say so:
   namespace and not on NEVER.
 - The lender matches the answer to the request the way it does now (the
   request id in the context); the borrower emits it with the answer type,
-  as `message.reply(type)`.
+  as `message.reply(type)`. The type is the offer's, never what the lender
+  sends: a lender can't make a borrower emit anything but the answer.
+- When the lender can't be reached, peers' own answer (SPEC.md 3.2) comes on
+  the answer type too, so the skill waits for one type only.
+- Every answer from a lender – and peers' own answer for it – carries
+  `context.peers.from`. That tells the house's answer from one made on the
+  device itself: an Emkay has ovos-persona in its own pipeline, which also
+  answers `ovos.persona.query` (with no response for a persona it doesn't
+  have).
+
+Two more fields, which the persona needs too:
+
+- `timeout`: seconds a request may take (a large model thinks longer than a
+  lamp turns off). Without it, peers' own `timeout` (5 s).
+- `opt_in`: a device borrows the offer only when it is turned on there
+  (`ovos.peers.borrow.update {"ns", "borrow": true}`). Without it, an offer
+  is borrowed automatically, as now.
+
+Done in 0.0.1a11.
 
 ## 3. Music: the house searches, Emkay plays
 
@@ -111,8 +129,21 @@ The house can run a large model (Ollama, on a GPU); a tablet can't.
     "requests": {"read": ["ovos.persona.query", "ovos.persona.list"]},
     "answers": {"ovos.persona.query": "ovos.persona.answer"},
     "events": [], "groups": ["read"],
+    "timeout": 30, "opt_in": True,
 }
 ```
+
+- **The switch is peers' borrowing.** Turning it on is
+  `ovos.peers.borrow.update {"ns": "ovos.persona", "borrow": true}`; off is
+  `false`. Until then nothing is borrowed (`opt_in`), and the skill answers
+  nothing.
+- **The skill** asks `ovos.persona.list` once, takes the house's persona (the
+  first the house lists, or `persona` in its settings to choose another), then
+  `ovos.persona.query {"persona_id", "utterance"}`, and only takes an answer
+  with `context.peers.from` (part 2). Repo:
+  [emkay-voice/ovos-skill-house-persona](https://github.com/emkay-voice/ovos-skill-house-persona).
+- **Kun lokalt** (`ovos.local_only {"enabled": true}`): the skill turns
+  borrowing off, so the switch is off when local only ends.
 
 ## 5. The family calendar
 

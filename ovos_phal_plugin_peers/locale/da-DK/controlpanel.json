@@ -25,6 +25,7 @@
  "peers.kind.browser": "Emkay i en browser",
  "peers.kind.ovos": "OpenVoiceOS",
  "peers.offer.ovos_home": "Hjemmet – lys, varme, sensorer",
+ "peers.offer.ovos_persona": "Husets assistent – en model, huset kører",
  "peers.lend.title": "Det, denne enhed låner ud",
  "peers.lend.lent": "Lånt ud til de andre",
  "peers.lend.notLent": "Kan lånes ud",
