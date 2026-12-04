@@ -26,6 +26,8 @@
  "peers.kind.ovos": "OpenVoiceOS",
  "peers.offer.ovos_home": "A casa – luzes, aquecimento, sensores",
  "peers.offer.ovos_persona": "O assistente da casa – um modelo que a casa executa",
+ "peers.offer.ovos_calendar": "O calendário – os calendários e horários da família",
+ "peers.offer.ovos_lists": "As listas – a lista de compras e as outras",
  "peers.lend.title": "O que este dispositivo empresta",
  "peers.lend.lent": "Emprestado aos outros",
  "peers.lend.notLent": "Pode ser emprestado",

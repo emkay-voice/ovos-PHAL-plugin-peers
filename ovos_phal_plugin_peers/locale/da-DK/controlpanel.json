@@ -26,6 +26,8 @@
  "peers.kind.ovos": "OpenVoiceOS",
  "peers.offer.ovos_home": "Hjemmet – lys, varme, sensorer",
  "peers.offer.ovos_persona": "Husets assistent – en model, huset kører",
+ "peers.offer.ovos_calendar": "Kalenderen – familiens kalendere og skemaer",
+ "peers.offer.ovos_lists": "Listerne – indkøbslisten og de andre",
  "peers.lend.title": "Det, denne enhed låner ud",
  "peers.lend.lent": "Lånt ud til de andre",
  "peers.lend.notLent": "Kan lånes ud",

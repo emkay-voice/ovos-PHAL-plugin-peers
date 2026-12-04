@@ -59,6 +59,34 @@ PRESETS = {
         "timeout": 30,
         "opt_in": True,
     },
+    # the household's calendars and lists, emkay-voice/ovos-PHAL-plugin-calendar
+    # SPEC.md part 3 (docs/LENDING.md part 5). Its sources and their secrets
+    # are the house's own: no admin group, and the panel's messages are never in it
+    "ovos.calendar": {
+        "ns": "ovos.calendar",
+        "title": "The calendar",
+        "plugin": "ovos-PHAL-plugin-calendar",
+        "requests": {
+            "read": ["ovos.calendar.calendars.get", "ovos.calendar.events.get"],
+            "control": ["ovos.calendar.event.add", "ovos.calendar.event.update", "ovos.calendar.event.remove",
+                        "ovos.calendar.calendar.add", "ovos.calendar.calendar.update",
+                        "ovos.calendar.calendar.remove"],
+        },
+        "events": ["ovos.calendar.changed"],
+        "groups": ["read", "control"],
+    },
+    "ovos.lists": {
+        "ns": "ovos.lists",
+        "title": "The lists",
+        "plugin": "ovos-PHAL-plugin-calendar",
+        "requests": {
+            "read": ["ovos.lists.get", "ovos.lists.items.get"],
+            "control": ["ovos.lists.item.add", "ovos.lists.item.update", "ovos.lists.item.remove",
+                        "ovos.lists.add", "ovos.lists.remove"],
+        },
+        "events": ["ovos.lists.changed"],
+        "groups": ["read", "control"],
+    },
 }
 
 
