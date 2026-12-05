@@ -74,6 +74,22 @@ PRESETS = {
         "groups": ["read"],
         "timeout": 6,
     },
+    # the house's speakers, emkay-voice/ovos-PHAL-plugin-media-output: "play it
+    # in the living room" on a Chromecast, a Snapcast group, a Home Assistant
+    # player. Its plugins and their settings are the house's own: no admin group
+    "ovos.media.output": {
+        "ns": "ovos.media.output",
+        "title": "The house's speakers",
+        "plugin": "ovos-PHAL-plugin-media-output",
+        "requests": {
+            "read": ["ovos.media.output.get", "ovos.media.output.state"],
+            "control": ["ovos.media.output.play", "ovos.media.output.pause", "ovos.media.output.resume",
+                        "ovos.media.output.stop", "ovos.media.output.volume"],
+        },
+        "events": ["ovos.media.output.changed"],
+        "groups": ["read", "control"],
+        "timeout": 12,
+    },
     # the household's calendars and lists, emkay-voice/ovos-PHAL-plugin-calendar
     # SPEC.md part 3 (docs/LENDING.md part 5). Its sources and their secrets
     # are the house's own: no admin group, and the panel's messages are never in it

@@ -27,6 +27,7 @@
  "peers.offer.ovos_home": "The home – lights, heat, sensors",
  "peers.offer.ovos_persona": "The house's assistant – a model the house runs",
  "peers.offer.ovos_media": "The house's music – its NAS, radio and more, played here",
+ "peers.offer.ovos_media_output": "The house's speakers – \"play it in the living room\"",
  "peers.offer.ovos_calendar": "The calendar – the family's calendars and schedules",
  "peers.offer.ovos_lists": "The lists – the shopping list and the others",
  "peers.lend.title": "What this device lends",
