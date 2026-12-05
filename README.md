@@ -4,11 +4,11 @@ Several OpenVoiceOS devices that each **think for themselves**, but **borrow
 from each other** what they can't do themselves – over the LAN only, between
 devices that belong together.
 
-> **Status: first proposal (alpha).** Forwarding, the house, My devices
-> through [ovos-PHAL-plugin-sync](https://github.com/emkay-voice/ovos-PHAL-plugin-sync),
-> WebRTC on a normal OVOS, and the control-panel page work and are tested.
-> Emkay in a browser (its own connector) comes next. See [SPEC.md](SPEC.md)
-> for the whole design and what is still open. The name is a working name.
+> Forwarding, the house, My devices through
+> [ovos-PHAL-plugin-sync](https://github.com/emkay-voice/ovos-PHAL-plugin-sync),
+> WebRTC on a normal OVOS, Emkay in a browser (its own connector) and the
+> control-panel page work and are tested. See [SPEC.md](SPEC.md) for the
+> whole design and what is still open.
 
 Made for [Emkay](https://github.com/emkay-voice/emkay) and
 [Emkay Home](https://github.com/emkay-voice/emkay-home), and works with any
