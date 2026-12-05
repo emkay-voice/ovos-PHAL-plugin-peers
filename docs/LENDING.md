@@ -118,11 +118,40 @@ so it is fresh: by OCP's stream extractors, and by yt-dlp for those pages.
 YouTube's addresses are made for the address that asked: the house, and it is
 the house that fetches.
 
-### 3.4 Later: the house's speakers
+### 3.4 The house's speakers (`ovos.media.output`)
 
-"Play in the living room" – the house plays it on its own outputs (Snapcast,
-a speaker on the Pi). A separate offer (`ovos.media.output`, control), not in
-this part.
+"Spil Kim Larsen i stuen" – the house plays it on the speaker in the living
+room. The house plays nothing itself either: it tells a speaker to fetch the
+address, and the speaker does.
+
+- **The house** runs [ovos-PHAL-plugin-media-output](https://github.com/emkay-voice/ovos-PHAL-plugin-media-output)
+  (a PHAL plugin for any OVOS; its contract is its SPEC.md): a manager with
+  output plugins, one per kind of speaker – Chromecasts and DLNA renderers
+  found on the network ([cast](https://github.com/emkay-voice/ovos-media-output-plugin-cast)),
+  a Snapcast server's groups ([snapcast](https://github.com/emkay-voice/ovos-media-output-plugin-snapcast)),
+  Home Assistant's media players through the link
+  ([ha](https://github.com/emkay-voice/ovos-media-output-plugin-ha)). Each
+  speaker has a room: its HA area or Snapcast group's name, or the one given
+  on the control panel's page "Speakers". It lends the preset
+  `ovos.media.output`: `get` and `state` to read; `play`, `pause`, `resume`,
+  `stop` and `volume` to control; the event `ovos.media.output.changed`. The
+  page's messages (`ovos.media.output.panel.*`) never cross.
+- **The Emkay**'s [ovos-media-provider-peer](https://github.com/emkay-voice/ovos-media-provider-peer),
+  while it borrows the speakers as well as the music, asks the house for its
+  rooms (`ovos.media.output.get`, kept a minute). A room said at the end of
+  what to play ("i stuen", "in the kitchen"; "stuen" is "Stue") is cut from
+  the search, and the house's results are made `house-room////:` uris: where
+  and what. The package's ovos-audio backend for them asks the house to
+  `play` the address in the room, and to pause, resume and stop it there, so
+  "pause" and "stop" said to the Emkay work as for its own music. No room
+  said: the Emkay plays it itself, as before.
+- **The address**: the house's own `https://<house>/media/<token>` (3.3). A
+  Chromecast won't take an https address with the house's own certificate,
+  so the house rewrites it to plain http on the LAN for its speakers
+  (the manager's `rewrite`: Emkay Home sends the speakers to the lender's
+  server directly).
+
+Done in 0.1.1.
 
 ## 4. A persona: the house's model, only when Emkay gives up
 
@@ -252,7 +281,9 @@ In short:
    (ovos-peer-persona-plugin) and its switch – the smallest whole thing, and
    it proves part 2.
 3. Music: `ovos.media` on the house (its MediaProviders searched,
-   `/media/<token>`), then `ovos-media-provider-peer` on the Emkay.
+   `/media/<token>`), then `ovos-media-provider-peer` on the Emkay. Then the
+   house's speakers: `ovos.media.output` and its plugins, and "i stuen" on the
+   Emkay (3.4).
 4. Calendar and lists: the manager with the `my`, alerts and ICS sources, peers' presets and *alongside*; the calendar, lists and
    schedule skills; then Home Assistant and CalDAV as sources, Google
    and Microsoft last.
