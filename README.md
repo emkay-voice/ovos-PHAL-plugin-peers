@@ -1,8 +1,5 @@
 # <img src='icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-PHAL-plugin-peers
 
-> **Concept** – an idea being tried out: built, but not yet used day to day.
-> It may change a lot, or be dropped. Not in the Emkay store yet.
-
 Several OpenVoiceOS devices that each **think for themselves**, but **borrow
 from each other** what they can't do themselves – over the LAN only, between
 devices that belong together.
