@@ -87,26 +87,36 @@ old OCP search skills: the OCP pipeline loads them and asks each one to
 search (one method, `search(signals, …) -> [Release]`). Both sides are made
 of them – no OCP skill, and no OCP player in the house:
 
-- **The house** runs `ovos-media-lender` (a small plugin in emkay_home): it
-  loads the house's own MediaProviders with OPM (local files, Jellyfin, a NAS
-  share, radio …) and, on `ovos.media.search`, asks them itself and answers
-  with the best releases, their streams made into house addresses (3.3).
-  Only searching – nothing is played in the house.
-- **The Emkay** has `ovos-media-provider-peer`: a MediaProvider that, while
+- **The house** runs [ovos-PHAL-plugin-media-lender](https://github.com/emkay-voice/ovos-PHAL-plugin-media-lender)
+  (a PHAL plugin of its own, for any OVOS; Emkay Home runs it in emkay_home):
+  it loads the house's own MediaProviders with OPM (its music folder or NAS
+  share, radio, the news, YouTube, SoundCloud, Bandcamp …) and, on
+  `ovos.media.search`, asks them itself and answers with the best releases,
+  their streams made into house addresses (3.3). Only searching – nothing is
+  played in the house.
+- **The Emkay** has [ovos-media-provider-peer](https://github.com/emkay-voice/ovos-media-provider-peer): a MediaProvider that, while
   `ovos.media` is borrowed, searches by asking `ovos.media.search` and returns
   the house's releases as its own (named after the lender, e.g. "Huset").
   Emkay's OCP picks among them and its own providers' results as usual, and
   plays it itself. Not borrowed, or the house away → `[]`, as a provider does
-  when it can't serve a query. Like ovos-peer-persona-plugin, it is for any
-  OVOS with peers, not only Emkay.
+  when it can't serve a query – at once: it asks peers what is borrowed
+  (`ovos.peers.get`, kept half a minute), so a search never waits for a house
+  that isn't there. Only a lender's answer counts (`context.peers.from`).
+  Like ovos-peer-persona-plugin, it is for any OVOS with peers, not only Emkay.
 
 ### 3.3 Streams the browser can play
 
 The browser plays from the house: an address it can reach, over https, with
-CORS. The house serves each result at
-`https://<house>/media/<token>` (Caddy → emkay_home), the token naming one
-track for 24 hours, so no share or Jellyfin key reaches the Emkay. Range
-requests work, so seeking does.
+CORS (and Private Network Access, for Emkay from app.emkay.ai playing from the
+house's LAN address). The lender serves each result at
+`https://<house>/media/<token>` (Caddy → its small server), the token naming
+one track for 24 hours, so no share, key or account reaches the Emkay. A file
+is played with Range, so seeking works; a stream is fetched by the house and
+passed on. What needs resolving – a `"{sei}//…"`, or a YouTube, SoundCloud or
+Bandcamp page as their providers give – is resolved only when it is played,
+so it is fresh: by OCP's stream extractors, and by yt-dlp for those pages.
+YouTube's addresses are made for the address that asked: the house, and it is
+the house that fetches.
 
 ### 3.4 Later: the house's speakers
 
@@ -227,9 +237,9 @@ In short:
 - ~~Whether `ovos-media-lender` can run OCP's search without OCP's player~~ –
   it doesn't need to: it loads the house's MediaProviders with OPM and asks
   them itself (3.2).
-- How a `Release` crosses as JSON: mediavocab's own serialisation, if it has
-  one, else a small one in the provider.
-- Tokens for streams: per track and 24 hours, or per search session.
+- ~~How a `Release` crosses as JSON~~ – mediavocab's own (pydantic:
+  `model_dump(mode="json")`, `Release.model_validate`).
+- ~~Tokens for streams~~ – per track, for 24 hours.
 
 ## 8. Order of work
 
