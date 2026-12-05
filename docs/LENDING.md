@@ -261,6 +261,10 @@ In short:
   control panel can do more.
 - **The house's control panel → Kalender**: the calendars and lists' sources,
   the schedules filled in, calendar addresses (ovos-PHAL-plugin-calendar's page).
+- **The house's control panel → Højttalere**: the speakers found and the
+  room each stands in, Snapcast's server, the kinds turned on or off
+  (ovos-PHAL-plugin-media-output's page). *Forbindelser → Huset* says "husets
+  højttalere" among what is borrowed.
 
 ## 7. Open
 
