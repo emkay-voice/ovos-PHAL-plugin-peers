@@ -219,15 +219,19 @@ In short:
 
 ## 6. In the menus
 
-- **Emkay ⚙ → Forbindelser → Huset**, when joined: what the house lends, one
-  line each – *Hjemmet · Musik · Kalender · Assistent* – with what this
-  Emkay may do with each.
+- **Emkay ⚙ → Forbindelser → Huset**, when joined, says what this Emkay
+  borrows, from what peers borrows: *"Med · låner hjemmet, husets musik og
+  familiens kalender"* on the row, the same in a sentence on the card
+  (emkay-voice/emkay#209).
 - **Hvor skal Emkay tænke?**: the persona switch (part 4); nothing else – music
   and the calendar are simply there when the house lends them.
-- **The house page → Hjemmet**: the calendar's and lists' sources beside the
-  home's;
-  **Emkays i huset**: per Emkay, what it may do with each offer (today only
-  the home).
+- **The house page → Emkays i huset**: still one switch per Emkay, but it
+  covers everything that can be changed – *"Må styre hjemmet og ændre
+  kalender og lister"* or *"Må kun spørge"*; music and the assistant are only
+  ever asked (emkay-voice/emkay-home#69). The house page stays simple; the
+  control panel can do more.
+- **The house's control panel → Kalender**: the calendars and lists' sources,
+  the schedules filled in, calendar addresses (ovos-PHAL-plugin-calendar's page).
 
 ## 7. Open
 
