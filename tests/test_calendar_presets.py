@@ -82,3 +82,9 @@ def test_a_marked_request_with_no_lender_is_answered_at_once(house):
     house.tab_bus.emit(Message("ovos.calendar.calendars.get", {}, {"peers_borrow": True}))
     got = house.tab_bus.last("ovos.calendar.calendars.get.response.borrowed")
     assert got.data["error"]["code"] == "not_borrowed"
+
+
+def test_the_houses_music_can_be_lent():
+    media = O.clean("ovos.media")
+    assert media["requests"]["read"] == ["ovos.media.search", "ovos.media.featured"]
+    assert media["groups"] == ["read"] and media["timeout"] == 6 and not media["alongside"]

@@ -26,6 +26,7 @@
  "peers.kind.ovos": "OpenVoiceOS",
  "peers.offer.ovos_home": "La casa: llums, calefacció, sensors",
  "peers.offer.ovos_persona": "L'assistent de la casa: un model que la casa executa",
+ "peers.offer.ovos_media": "La música de la casa: el NAS, la ràdio i més, sonant aquí",
  "peers.offer.ovos_calendar": "El calendari: els calendaris i horaris de la família",
  "peers.offer.ovos_lists": "Les llistes: la llista de la compra i les altres",
  "peers.lend.title": "El que presta aquest dispositiu",

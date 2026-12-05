@@ -26,6 +26,7 @@
  "peers.kind.ovos": "OpenVoiceOS",
  "peers.offer.ovos_home": "Het huis – licht, verwarming, sensoren",
  "peers.offer.ovos_persona": "De assistent van het huis – een model dat het huis draait",
+ "peers.offer.ovos_media": "De muziek van het huis – de NAS, radio en meer, hier afgespeeld",
  "peers.offer.ovos_calendar": "De agenda – de agenda's en roosters van het gezin",
  "peers.offer.ovos_lists": "De lijsten – de boodschappenlijst en de andere",
  "peers.lend.title": "Wat dit apparaat uitleent",

@@ -62,6 +62,18 @@ PRESETS = {
         "timeout": 30,
         "opt_in": True,
     },
+    # a search of the house's media, docs/LENDING.md part 3: answered by
+    # ovos-PHAL-plugin-media-lender from the house's MediaProviders, each result
+    # at an https address of the house's that the borrower plays itself
+    "ovos.media": {
+        "ns": "ovos.media",
+        "title": "The house's music",
+        "plugin": "ovos-PHAL-plugin-media-lender",
+        "requests": {"read": ["ovos.media.search", "ovos.media.featured"]},
+        "events": [],
+        "groups": ["read"],
+        "timeout": 6,
+    },
     # the household's calendars and lists, emkay-voice/ovos-PHAL-plugin-calendar
     # SPEC.md part 3 (docs/LENDING.md part 5). Its sources and their secrets
     # are the house's own: no admin group, and the panel's messages are never in it
