@@ -246,6 +246,28 @@ In short:
   `ovos.calendar` and `ovos.lists` are, and the manager's built-in `house`
   source asks with the mark.
 
+### 5.1 Who is home, and the internet
+
+Only the house can look at the house's network – a browser can't. The house
+runs [ovos-PHAL-plugin-network-scanner](https://github.com/emkay-voice/ovos-PHAL-plugin-network-scanner)
+and lends three presets:
+
+- **`ovos.netscan`** – asking only: who is home, is the internet there, what
+  is on the network (a scan may take some seconds: `timeout` 40). Following a
+  device and the plugin's settings are the house's control panel's, never
+  lent.
+- **`ovos.presence`** and **`ovos.internet`** – events only: someone came home
+  or left, the internet went or came back. Their own namespaces, because the
+  events are general on purpose (any presence source may send them), and an
+  offer's messages must be inside its namespace. A device borrows them along
+  with `ovos.netscan`, so a skill made in Emkay Blocks on the Emkay can start
+  from them.
+
+A preset with no requests of its own names a request to ask in the probe
+(`probe`): a device that runs the scanner itself answers
+`ovos.netscan.presence.get` and so borrows none of the three. The probe never
+leaves the device.
+
 ## 6. In the menus
 
 - **Emkay ⚙ → Forbindelser → Huset**, when joined, says what this Emkay

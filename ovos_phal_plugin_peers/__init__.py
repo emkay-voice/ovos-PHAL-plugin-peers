@@ -259,7 +259,8 @@ class PeersPlugin(PHALPlugin):
                 continue                        # lent from here: here by definition
             here = False
             if self._installed(ns):
-                ask = (preset["requests"].get("read") or [None])[0]
+                # an offer with events only names a request of its plugin to ask
+                ask = preset.get("probe") or (preset["requests"].get("read") or [None])[0]
                 if ask:
                     answer = self.bus.wait_for_response(Message(ask, {}, {"peers": {"probe": True}}),
                                                         O.answer_type(preset, ask), timeout=PROBE)

@@ -120,6 +120,43 @@ PRESETS = {
         "groups": ["read", "control"],
         "alongside": True,
     },
+    # who is home and the internet, emkay-voice/ovos-PHAL-plugin-network-scanner
+    # SPEC.md (docs/LENDING.md part 5.1): only the house can look at its network.
+    # Asking only - following a device is done on the house's control panel, and
+    # the panel's messages are never in it. A scan takes some seconds.
+    "ovos.netscan": {
+        "ns": "ovos.netscan",
+        "title": "Who is home",
+        "plugin": "ovos-PHAL-plugin-network-scanner",
+        "requests": {"read": ["ovos.netscan.presence.get", "ovos.netscan.internet.get",
+                              "ovos.netscan.devices.get", "ovos.netscan.scan"]},
+        "events": ["ovos.netscan.device.new"],
+        "groups": ["read"],
+        "timeout": 40,
+    },
+    # ... and what it tells: someone came home or left, the internet went or
+    # came back. Their own namespaces (general on purpose: any presence source
+    # may send them), so offers of their own - events only, borrowed with
+    # ovos.netscan. A device that has the scanner itself borrows neither: the
+    # probe asks the scanner, as these have no requests of their own
+    "ovos.presence": {
+        "ns": "ovos.presence",
+        "title": "Who comes and goes",
+        "plugin": "ovos-PHAL-plugin-network-scanner",
+        "requests": {},
+        "events": ["ovos.presence.arrived", "ovos.presence.left"],
+        "groups": ["read"],
+        "probe": "ovos.netscan.presence.get",
+    },
+    "ovos.internet": {
+        "ns": "ovos.internet",
+        "title": "The internet",
+        "plugin": "ovos-PHAL-plugin-network-scanner",
+        "requests": {},
+        "events": ["ovos.internet.lost", "ovos.internet.back"],
+        "groups": ["read"],
+        "probe": "ovos.netscan.internet.get",
+    },
 }
 
 
@@ -164,7 +201,9 @@ def clean(offer) -> dict:
             "requests": requests, "answers": answers,
             "events": [t for t in offer.get("events") or [] if ok(t)],
             "groups": groups, "timeout": timeout, "opt_in": bool(offer.get("opt_in")),
-            "alongside": bool(offer.get("alongside"))}
+            "alongside": bool(offer.get("alongside")),
+            # asked on this device only, never sent anywhere: is it answered here?
+            "probe": offer.get("probe") if isinstance(offer.get("probe"), str) else None}
 
 
 def public(offer: dict) -> dict:
