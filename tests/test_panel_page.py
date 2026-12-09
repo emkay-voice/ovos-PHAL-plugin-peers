@@ -91,4 +91,4 @@ def test_join_and_start_are_only_shown_outside_a_house(make):  # noqa: F811
 def test_the_simple_part_on_top():
     top = [b for b in PAGE["blocks"] if not b.get("advanced")]
     assert [b["type"] for b in top] == ["text", "status", "form", "list"]
-    assert PAGE["group"] == "everyday"
+    assert PAGE["group"] == "home"

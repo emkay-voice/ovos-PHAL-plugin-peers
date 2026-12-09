@@ -3,8 +3,18 @@
  "id": "peers",
  "title": "peers.title",
  "heading": "peers.heading",
- "group": "everyday",
- "order": 30,
+ "group": "home",
+ "groups": [
+  {
+   "id": "home",
+   "title": {
+    "key": "nav.group.home",
+    "label": "Home"
+   },
+   "order": 9,
+   "level": "everyday"
+  }
+ ],
  "icon": "controlpanel.svg",
  "bus": "ovos.peers.",
  "blocks": [
