@@ -1,4 +1,4 @@
-# <img src='icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-PHAL-plugin-peers
+# <img src='https://raw.githubusercontent.com/emkay-voice/ovos-PHAL-plugin-peers/dev/icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-PHAL-plugin-peers
 
 Several OpenVoiceOS devices that each **think for themselves**, but **borrow
 from each other** what they can't do themselves – over the LAN only, between
@@ -7,7 +7,7 @@ devices that belong together.
 > Forwarding, the house, My devices through
 > [ovos-PHAL-plugin-sync](https://github.com/emkay-voice/ovos-PHAL-plugin-sync),
 > WebRTC on a normal OVOS, Emkay in a browser (its own connector) and the
-> control-panel page work and are tested. See [SPEC.md](SPEC.md) for the
+> control-panel page work and are tested. See [SPEC.md](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/dev/SPEC.md) for the
 > whole design and what is still open.
 
 Made for [Emkay](https://github.com/emkay-voice/emkay) and
