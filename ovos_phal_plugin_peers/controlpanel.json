@@ -345,6 +345,13 @@
    "heading": "peers.settings.title",
    "fields": [
     {
+     "name": "room",
+     "label": "peers.settings.room",
+     "type": "text",
+     "max_length": 40,
+     "hint": "peers.settings.room.hint"
+    },
+    {
      "name": "interval",
      "label": "peers.settings.interval",
      "type": "number",

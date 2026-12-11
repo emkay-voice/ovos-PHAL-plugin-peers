@@ -96,5 +96,8 @@
  "peers.err.unknown_offer": "Cet appareil ne connaît pas cela.",
  "peers.err.nothing_borrowed": "Cet appareil n'emprunte rien, il n'y a donc rien à essayer.",
  "peers.err.link": "Ce lien a déjà servi ou a expiré. Crée-en un nouveau sur la page de la maison.",
- "peers.err.test": "Un appareil qui prête quelque chose n'a pas répondu. Est-il allumé et sur le même réseau ?"
+ "peers.err.test": "Un appareil qui prête quelque chose n'a pas répondu. Est-il allumé et sur le même réseau ?",
+ "peers.offer.ovos_intercom": "Messages entre les appareils – « dis-le dans la cuisine »",
+ "peers.settings.room": "Pièce de cet appareil",
+ "peers.settings.room.hint": "Où il se trouve (« cuisine »), pour qu'un message puisse être envoyé à la pièce."
 }

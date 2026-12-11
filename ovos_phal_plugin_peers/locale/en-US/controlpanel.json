@@ -96,5 +96,8 @@
  "peers.err.unknown_offer": "This device doesn't know that.",
  "peers.err.nothing_borrowed": "This device borrows nothing, so there is nothing to try.",
  "peers.err.link": "That link was used already or has expired. Make a new one on the house's page.",
- "peers.err.test": "A device that lends something didn't answer. Is it on, and on the same network?"
+ "peers.err.test": "A device that lends something didn't answer. Is it on, and on the same network?",
+ "peers.offer.ovos_intercom": "Messages between the devices – \"say it in the kitchen\"",
+ "peers.settings.room": "This device's room",
+ "peers.settings.room.hint": "Where it stands (\"kitchen\"), so a message can be sent to the room."
 }

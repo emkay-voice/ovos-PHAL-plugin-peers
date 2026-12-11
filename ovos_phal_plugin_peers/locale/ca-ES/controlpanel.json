@@ -96,5 +96,8 @@
  "peers.err.unknown_offer": "Aquest dispositiu no ho coneix.",
  "peers.err.nothing_borrowed": "Aquest dispositiu no agafa res en préstec, així que no hi ha res a provar.",
  "peers.err.link": "Aquest enllaç ja s'ha fet servir o ha caducat. Fes-ne un de nou a la pàgina de la casa.",
- "peers.err.test": "Un dispositiu que presta alguna cosa no ha respost. Està engegat i a la mateixa xarxa?"
+ "peers.err.test": "Un dispositiu que presta alguna cosa no ha respost. Està engegat i a la mateixa xarxa?",
+ "peers.offer.ovos_intercom": "Missatges entre els dispositius – \"digues-ho a la cuina\"",
+ "peers.settings.room": "Habitació d'aquest dispositiu",
+ "peers.settings.room.hint": "On és (\"cuina\"), perquè s'hi pugui enviar un missatge."
 }

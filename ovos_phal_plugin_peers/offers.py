@@ -157,6 +157,21 @@ PRESETS = {
         "groups": ["read"],
         "probe": "ovos.netscan.internet.get",
     },
+    # spoken messages between the devices, emkay-voice/ovos-skill-intercom
+    # (SPEC.md 2.4): addressed - sent to a named device, a room or everyone,
+    # not lent by one. Offered by every device where the intercom answers
+    # (the probe), and only text crosses: the skill on the receiving device
+    # says it itself, it is never an utterance to handle
+    "ovos.intercom": {
+        "ns": "ovos.intercom",
+        "title": "Messages between the devices",
+        "plugin": "ovos-skill-intercom.emkay-voice",
+        "requests": {"control": ["ovos.intercom.message"]},
+        "events": [],
+        "groups": ["read", "control"],
+        "addressed": True,
+        "probe": "ovos.intercom.ping",
+    },
 }
 
 
@@ -202,6 +217,7 @@ def clean(offer) -> dict:
             "events": [t for t in offer.get("events") or [] if ok(t)],
             "groups": groups, "timeout": timeout, "opt_in": bool(offer.get("opt_in")),
             "alongside": bool(offer.get("alongside")),
+            "addressed": bool(offer.get("addressed")),
             # asked on this device only, never sent anywhere: is it answered here?
             "probe": offer.get("probe") if isinstance(offer.get("probe"), str) else None}
 
@@ -209,7 +225,7 @@ def clean(offer) -> dict:
 def public(offer: dict) -> dict:
     """What other devices are told about an offer."""
     return {k: offer.get(k) for k in ("ns", "title", "requests", "answers", "events", "timeout", "opt_in",
-                                      "alongside")}
+                                      "alongside", "addressed")}
 
 
 def answer_type(offer: dict, msg_type: str) -> str:

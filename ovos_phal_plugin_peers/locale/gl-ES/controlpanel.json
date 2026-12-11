@@ -96,5 +96,8 @@
  "peers.err.unknown_offer": "Este dispositivo non coñece iso.",
  "peers.err.nothing_borrowed": "Este dispositivo non colle nada prestado, así que non hai nada que probar.",
  "peers.err.link": "Esa ligazón xa se usou ou caducou. Fai unha nova na páxina da casa.",
- "peers.err.test": "Un dispositivo que presta algo non respondeu. Está aceso e na mesma rede?"
+ "peers.err.test": "Un dispositivo que presta algo non respondeu. Está aceso e na mesma rede?",
+ "peers.offer.ovos_intercom": "Mensaxes entre os dispositivos – \"dio na cociña\"",
+ "peers.settings.room": "Cuarto deste dispositivo",
+ "peers.settings.room.hint": "Onde está (\"cociña\"), para poder enviar unha mensaxe ao cuarto."
 }

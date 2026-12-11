@@ -96,5 +96,8 @@
  "peers.err.unknown_offer": "Dat kent dit apparaat niet.",
  "peers.err.nothing_borrowed": "Dit apparaat leent niets, dus er is niets om te proberen.",
  "peers.err.link": "Die link is al gebruikt of verlopen. Maak een nieuwe op de pagina van het huis.",
- "peers.err.test": "Een apparaat dat iets uitleent antwoordde niet. Staat het aan en op hetzelfde netwerk?"
+ "peers.err.test": "Een apparaat dat iets uitleent antwoordde niet. Staat het aan en op hetzelfde netwerk?",
+ "peers.offer.ovos_intercom": "Berichten tussen de apparaten – \"zeg het in de keuken\"",
+ "peers.settings.room": "Kamer van dit apparaat",
+ "peers.settings.room.hint": "Waar het staat (\"keuken\"), zodat een bericht naar de kamer kan."
 }

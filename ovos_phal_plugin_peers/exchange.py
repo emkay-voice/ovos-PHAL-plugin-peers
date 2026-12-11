@@ -28,6 +28,18 @@ request for something nobody lends here is answered at once
 before the request is on its bus. The answer to a marked request comes on
 ``<answer type>.borrowed``, so nothing waiting for the device's own answer
 takes the lender's by mistake.
+
+Addressed (SPEC.md 2.4): an offer marked ``addressed`` is not lent by one
+device but sent to some: every device that has it both offers and borrows
+it. A request for it carries who it is for in ``context.peers_to`` - a
+device id, a device's name, a room, ``"all"``, or a list of these. It goes to
+each of them, each answers (``context.peers.from`` says who), and peers ends
+with ``ovos.peers.sent {"id", "delivered", "unreachable", "refused"}``. A
+name matching no device is answered at once with ``not_found``. The sender
+may give the id in ``context.peers_send``; every answer carries it in
+``context.peers.send``. The receiving device sees who sent it in
+``context.peers.from`` and ``context.peers.name``, and decides by itself what
+to do - peers only ever delivers the request type of the offer.
 """
 import threading
 import time
@@ -46,7 +58,15 @@ TEXT = {"peer_unavailable": "the device that lends this can't be reached",
         "peer_timeout": "the device that lends this didn't answer in time",
         "not_allowed": "this device may not do that there",
         "not_offered": "that isn't offered there",
-        "not_borrowed": "nothing here borrows that"}
+        "not_borrowed": "nothing here borrows that",
+        "not_found": "no device here is called that"}
+#: what ends a send to one or more devices
+SENT = "ovos.peers.sent"
+
+
+def norm(text) -> str:
+    """Names and rooms are matched without case and extra spaces."""
+    return " ".join(str(text or "").lower().split())
 
 
 def reply_type(offer, message) -> str:
@@ -57,8 +77,9 @@ def reply_type(offer, message) -> str:
 
 class Exchange:
     def __init__(self, bus, device, name="", kind="ovos", offers=None, timeout=5.0,
-                 borrow=None, allowed=None, has_locally=None, changed=None):
+                 borrow=None, allowed=None, has_locally=None, changed=None, room=""):
         """
+        room        the room this device stands in (addressed messages may name it)
         offers      {ns: clean offer} this device lends
         borrow      (ns) -> {"enabled"?: bool, "from": device id or None}
                     (no "enabled": borrowed, unless the offer is opt-in)
@@ -68,6 +89,7 @@ class Exchange:
         """
         self.bus = bus
         self.device, self.name, self.kind = device, name, kind
+        self.room = room or ""
         self.timeout = timeout
         self.borrow_cfg = borrow or (lambda ns: {"from": None})
         self.allowed = allowed or (lambda device, offer: set(offer["groups"]))
@@ -75,15 +97,18 @@ class Exchange:
         self.changed = changed or (lambda: None)
         self.lock = threading.RLock()
         self.links = {}            # device -> Link
-        self.known = {}            # device -> {"name", "kind", "group", "offers": {ns: offer}}
+        self.known = {}            # device -> {"name", "kind", "group", "room", "offers": {ns: offer}}
         self.wants = {}            # device -> set of ns it borrows from this device
         self.borrowed = {}         # ns -> lender device
         self.alongside = set()     # ns borrowed next to this device's own: only marked requests go
-        self.pending = {}          # request id -> (message, timer, lender, offer)
+        self.pending = {}          # request id -> (message, timer, lender, offer, send id or None)
         self.serving = {}          # request id -> (link, timer, request type, answer type)
+        self.sends = {}            # send id -> {"left": request ids, "ready", "delivered", ...}
         self.offers = {}
         self._lend_handlers = []
         self._borrow_types = set()
+        self._addressed_types = set()
+        self._told = {}            # device -> what its last hello from here said was used there
         self.set_offers(offers or {})
 
     # ---- what this device lends -------------------------------------------
@@ -130,7 +155,9 @@ class Exchange:
         timer.start()
         context = dict(msg.context)
         context.pop("peers_borrow", None)          # here it is an ordinary request
-        context["peers"] = {"from": link.device, "request": rid}
+        context.pop("peers_to", None)              # it has arrived: never sent on from here
+        context.pop("peers_send", None)
+        context["peers"] = {"from": link.device, "request": rid, "name": self._who(link.device)}
         LOG.info(f"{NAME}: {msg.msg_type} for {self._who(link.device)}")
         self.bus.emit(Message(msg.msg_type, msg.data, context))
 
@@ -173,7 +200,8 @@ class Exchange:
                 if d == self.device:
                     continue
                 for ns, offer in info.get("offers", {}).items():
-                    offered.setdefault(ns, []).append(d)
+                    if not offer.get("addressed"):     # sent, never lent by one (below)
+                        offered.setdefault(ns, []).append(d)
             new, alongside = {}, set()
             for ns, lenders in offered.items():
                 if ns in self.offers:
@@ -209,6 +237,13 @@ class Exchange:
             for t in types - self._borrow_types:
                 self.bus.on(t, self._borrower_request)
             self._borrow_types = types
+            # addressed: what this device has itself, it may also send
+            addressed = {t for o in self.offers.values() if o.get("addressed") for t in O.request_types(o)}
+            for t in self._addressed_types - addressed:
+                self.bus.remove(t, self._addressed_request)
+            for t in addressed - self._addressed_types:
+                self.bus.on(t, self._addressed_request)
+            self._addressed_types = addressed
             moved = new != self.borrowed or alongside != self.alongside
             self.borrowed = new
             self.alongside = alongside
@@ -243,7 +278,7 @@ class Exchange:
         timer = threading.Timer(timeout, self._timed_out, (rid,))
         timer.daemon = True
         with self.lock:
-            self.pending[rid] = (message, timer, lender, offer)
+            self.pending[rid] = (message, timer, lender, offer, None)
         timer.start()
         if not link.send("request", id=rid, message=pack(message), timeout_ms=int(timeout * 1000)):
             self._finish(rid, error="peer_unavailable")
@@ -256,16 +291,131 @@ class Exchange:
             entry = self.pending.pop(rid, None)
         if not entry:
             return
-        message, timer, lender, offer = entry
+        message, timer, lender, offer, send = entry
         timer.cancel()
-        self.note("out", lender, message.msg_type, not error and (answer.get("data") or {}).get("ok", True) is not False)
+        data = (answer or {}).get("data") or {}
+        ok = not error and data.get("ok", True) is not False
+        self.note("out", lender, message.msg_type, ok)
         if error:
-            return self._fail(message, error, lender, offer)
-        # the answer type is the offer's, never what the lender says it is:
-        # a lender can't make this device emit anything but the answer
-        reply = message.reply(reply_type(offer, message), answer.get("data") or {})
-        reply.context.update({"peers": {"from": lender}})
-        self.bus.emit(reply)
+            self._fail(message, error, lender, offer, send)
+        else:
+            # the answer type is the offer's, never what the lender says it is:
+            # a lender can't make this device emit anything but the answer
+            reply = message.reply(reply_type(offer, message), data)
+            reply.context.update({"peers": self._from(lender, send)})
+            self.bus.emit(reply)
+        if send:
+            code = error or ((data.get("error") or {}).get("code") if isinstance(data.get("error"), dict) else None)
+            self._delivered(send, rid, lender, "delivered" if ok else
+                            "refused" if code == "not_allowed" or not error else "unreachable")
+
+    # ---- addressed: sent to a device, a room or everyone ------------------
+
+    def _from(self, device, send=None) -> dict:
+        peers = {"from": device}
+        if send:
+            peers.update(send=send, name=self._who(device))
+        return peers
+
+    def targets(self, ns, to) -> list:
+        """The devices an addressed request for ns is for. ``to`` is a device
+        id, a name, a room, "all", or a list of these. A name may be said
+        inside a longer phrase ("the bedroom", "soveværelset" for
+        "Soveværelse") - the device's name found in what was said, never the
+        reverse, and the longest such name wins."""
+        wanted = to if isinstance(to, (list, tuple, set)) else [to]
+        with self.lock:
+            able = {d: i for d, i in self.known.items()
+                    if (i["offers"].get(ns) or {}).get("addressed")}
+        found = []
+        for w in (norm(x) for x in wanted):
+            if not w:
+                continue
+            if w == "all":
+                hits = list(able)
+            else:
+                hits = [d for d, i in able.items() if w in (norm(d), norm(i["name"]), norm(i.get("room")))]
+            if not hits:
+                inside = [(len(n), d) for d, i in able.items()
+                          for n in (norm(i["name"]), norm(i.get("room"))) if len(n) >= 3 and n in w]
+                longest = max((n for n, _ in inside), default=0)
+                hits = [d for n, d in inside if n == longest]
+            found.extend(d for d in hits if d not in found)
+        return found
+
+    def _addressed_request(self, message):
+        context = message.context or {}
+        if context.get("peers"):
+            return                                  # came from a peer: for this device
+        ns = O.ns_of(message.msg_type, self.offers)
+        offer = self.offers.get(ns) if ns else None
+        if not offer or not offer.get("addressed"):
+            return
+        send = str(context.get("peers_send") or uuid.uuid4().hex)
+        devices = self.targets(ns, context.get("peers_to"))
+        if not devices:
+            self._fail(message, "not_found", None, offer, send)
+            self.bus.emit(message.forward(SENT, {"id": send, "delivered": [], "unreachable": [], "refused": [],
+                                                 "error": "not_found"}))
+            return
+        group = {"message": message, "left": set(), "ready": False,
+                 "delivered": [], "unreachable": [], "refused": []}
+        out = []
+        with self.lock:
+            self.sends[send] = group
+            for d in devices:
+                there = self.known[d]["offers"][ns]
+                link = self.links.get(d)
+                if link is None:
+                    out.append((d, None, None, there))
+                    continue
+                rid = uuid.uuid4().hex
+                timer = threading.Timer(there.get("timeout") or self.timeout, self._timed_out, (rid,))
+                timer.daemon = True
+                self.pending[rid] = (message, timer, d, there, send)
+                group["left"].add(rid)
+                out.append((d, link, rid, there))
+        # every request is waited for before the first goes: an answer may
+        # come back at once, and the send must not end before the last
+        for d, link, rid, there in out:
+            if link is None:
+                self.note("out", d, message.msg_type, False)
+                self._fail(message, "peer_unavailable", d, there, send)
+                with self.lock:
+                    group["unreachable"].append(d)
+                continue
+            entry = self.pending.get(rid)
+            if entry is None:                       # the link went meanwhile: answered already
+                continue
+            entry[1].start()
+            timeout_ms = int((there.get("timeout") or self.timeout) * 1000)
+            if not link.send("request", id=rid, message=pack(message), timeout_ms=timeout_ms):
+                self._finish(rid, error="peer_unavailable")
+        with self.lock:
+            group["ready"] = True
+        self._maybe_sent(send)
+
+    def _delivered(self, send, rid, device, how):
+        with self.lock:
+            group = self.sends.get(send)
+            if not group:
+                return
+            group["left"].discard(rid)
+            group[how].append(device)
+        self._maybe_sent(send)
+
+    def _maybe_sent(self, send):
+        """The end of a send, once every device has answered or failed."""
+        with self.lock:
+            group = self.sends.get(send)
+            if not group or not group["ready"] or group["left"]:
+                return
+            del self.sends[send]
+        def who(devices):
+            return [{"id": d, "name": self._who(d)} for d in devices]
+        self.bus.emit(group["message"].forward(SENT, {
+            "id": send, "delivered": who(group["delivered"]),
+            "unreachable": who(group["unreachable"]), "refused": who(group["refused"])}))
 
     def note(self, direction, device, msg_type, ok):
         """One request to or from a peer, in the network log's format, so
@@ -278,14 +428,14 @@ class Exchange:
             "status": 200 if ok else 0, "bytes": 0, "who": NAME, "kind": "peer",
             "service": self._who(device), "peer": device, "direction": direction, "message": msg_type}))
 
-    def _fail(self, message, code, lender, offer=None):
+    def _fail(self, message, code, lender, offer=None, send=None):
         data = {"ok": False, "error": {"code": code, "message": TEXT.get(code, code),
                                        "peer": self._who(lender) if lender else ""}}
         LOG.info(f"{NAME}: {message.msg_type}: {code} ({self._who(lender)})")
         # marked like an answer from the lender: a skill that waits for the
         # lender's answer (and not one from this device) gets this too
         reply = message.reply(reply_type(offer, message), data)
-        reply.context.update({"peers": {"from": lender}})
+        reply.context.update({"peers": self._from(lender, send)})
         self.bus.emit(reply)
 
     def _borrower_event(self, link, frame):
@@ -301,14 +451,17 @@ class Exchange:
 
     # ---- devices and links ------------------------------------------------
 
-    def learn(self, device, name=None, kind=None, offers=None, group=None):
+    def learn(self, device, name=None, kind=None, offers=None, group=None, room=None):
         """What is known about a device (from its file, or its hello)."""
         if device == self.device:
             return
         with self.lock:
-            info = self.known.setdefault(device, {"name": device, "kind": "", "group": "", "offers": {}})
+            info = self.known.setdefault(device, {"name": device, "kind": "", "group": "", "room": "",
+                                                  "offers": {}})
             if name:
                 info["name"] = name
+            if room is not None:
+                info["room"] = str(room)[:40]
             if kind:
                 info["kind"] = kind
             if group:
@@ -349,17 +502,28 @@ class Exchange:
             if self.links.get(link.device) is link:
                 del self.links[link.device]
             self.wants.pop(link.device, None)
-            lost = [rid for rid, (_, _, d, _) in self.pending.items() if d == link.device]
+            self._told.pop(link.device, None)
+            lost = [rid for rid, entry in self.pending.items() if entry[2] == link.device]
         for rid in lost:
             self._finish(rid, error="peer_unavailable")
         self.recompute()
         self.changed()
 
-    def _hello(self, link):
+    def _borrowing(self, device) -> list:
+        """What this device uses from that one - and, for an addressed offer
+        both have, may send there (so its page can say what this one may)."""
         with self.lock:
-            borrowing = sorted(ns for ns, d in self.borrowed.items() if d == link.device)
+            borrowing = {ns for ns, d in self.borrowed.items() if d == device}
+            there = (self.known.get(device) or {}).get("offers", {})
+            borrowing.update(ns for ns, o in self.offers.items() if o.get("addressed") and ns in there)
+            return sorted(borrowing)
+
+    def _hello(self, link):
+        borrowing = self._borrowing(link.device)
+        with self.lock:
+            self._told[link.device] = borrowing
             offers = [O.public(o) for o in self.offers.values()]
-        link.send("hello", device=self.device, name=self.name, kind=self.kind,
+        link.send("hello", device=self.device, name=self.name, kind=self.kind, room=self.room,
                   offers=offers, borrowing=borrowing)
 
     def hello_all(self):
@@ -374,7 +538,11 @@ class Exchange:
             if op == "hello":
                 with self.lock:
                     self.wants[link.device] = set(frame.get("borrowing") or [])
-                self.learn(link.device, frame.get("name"), frame.get("kind"), frame.get("offers") or [])
+                self.learn(link.device, frame.get("name"), frame.get("kind"), frame.get("offers") or [],
+                           room=frame.get("room") or "")
+                # its offers known now: tell it again if that changes what is used there
+                if self._told.get(link.device) != self._borrowing(link.device):
+                    self._hello(link)
             elif op == "request":
                 self._lender_request(link, frame)
             elif op == "response":
@@ -400,7 +568,7 @@ class Exchange:
             return {
                 "device": self.device, "name": self.name, "kind": self.kind,
                 "devices": [{"id": d, "name": i["name"], "kind": i["kind"], "group": i["group"],
-                             "online": d in self.links, "offers": sorted(i["offers"])}
+                             "room": i.get("room", ""), "online": d in self.links, "offers": sorted(i["offers"])}
                             for d, i in sorted(self.known.items(), key=lambda x: x[1]["name"].lower())],
                 "offering": sorted(self.offers),
                 "borrowing": dict(self.borrowed),
@@ -414,6 +582,7 @@ class Exchange:
             link.on_close = None
             link.close()
         with self.lock:
-            for _, timer, _, _ in self.pending.values():
-                timer.cancel()
+            for entry in self.pending.values():
+                entry[1].cancel()
             self.pending.clear()
+            self.sends.clear()

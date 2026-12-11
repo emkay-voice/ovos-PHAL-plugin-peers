@@ -96,5 +96,8 @@
  "peers.err.unknown_offer": "Questo dispositivo non lo conosce.",
  "peers.err.nothing_borrowed": "Questo dispositivo non prende in prestito niente, quindi non c'è niente da provare.",
  "peers.err.link": "Questo link è già stato usato o è scaduto. Creane uno nuovo nella pagina della casa.",
- "peers.err.test": "Un dispositivo che presta qualcosa non ha risposto. È acceso e sulla stessa rete?"
+ "peers.err.test": "Un dispositivo che presta qualcosa non ha risposto. È acceso e sulla stessa rete?",
+ "peers.offer.ovos_intercom": "Messaggi tra i dispositivi – \"dillo in cucina\"",
+ "peers.settings.room": "Stanza di questo dispositivo",
+ "peers.settings.room.hint": "Dove si trova (\"cucina\"), così si può mandare un messaggio alla stanza."
 }

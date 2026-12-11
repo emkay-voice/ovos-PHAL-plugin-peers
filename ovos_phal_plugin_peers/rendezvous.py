@@ -4,7 +4,7 @@ server: through the group's storage (the same kinds as ovos-PHAL-plugin-sync's
 
 Every device writes one sealed file there and reads the others':
 
-    {"device", "name", "kind", "offers", "seen",
+    {"device", "name", "kind", "room", "offers", "seen",
      "signals": {other device: {"offer"|"answer": sdp, "n": nonce, "t"}}}
 
 The device with the lower id makes the WebRTC offer, the other answers, and
@@ -66,7 +66,7 @@ class Rendezvous:
     def _own(self) -> dict:
         ex = self.exchange
         from ovos_phal_plugin_peers import offers as O
-        return {"device": ex.device, "name": ex.name, "kind": ex.kind, "seen": time.time(),
+        return {"device": ex.device, "name": ex.name, "kind": ex.kind, "room": ex.room, "seen": time.time(),
                 "offers": [O.public(o) for o in ex.offers.values()], "signals": self.signals}
 
     def tick(self) -> bool:
@@ -96,7 +96,8 @@ class Rendezvous:
             device = str(data.get("device") or "")
             if not device or device == self.me:
                 continue
-            self.exchange.learn(device, data.get("name"), data.get("kind"), data.get("offers") or [], self.group)
+            self.exchange.learn(device, data.get("name"), data.get("kind"), data.get("offers") or [], self.group,
+                                room=data.get("room") or "")
             if self._connect(device, data):
                 busy = True
         if json.dumps(self.signals, sort_keys=True) != before:
