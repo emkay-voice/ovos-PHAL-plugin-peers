@@ -96,5 +96,8 @@
  "peers.err.unknown_offer": "Das kennt dieses Gerät nicht.",
  "peers.err.nothing_borrowed": "Dieses Gerät leiht nichts aus, also gibt es nichts auszuprobieren.",
  "peers.err.link": "Der Link wurde schon benutzt oder ist abgelaufen. Mach auf der Seite des Hauses einen neuen.",
- "peers.err.test": "Ein Gerät, das etwas verleiht, hat nicht geantwortet. Ist es an und im selben Netzwerk?"
+ "peers.err.test": "Ein Gerät, das etwas verleiht, hat nicht geantwortet. Ist es an und im selben Netzwerk?",
+ "peers.offer.ovos_intercom": "Nachrichten zwischen den Geräten – \"sag es in der Küche\"",
+ "peers.settings.room": "Raum dieses Geräts",
+ "peers.settings.room.hint": "Wo es steht (\"Küche\"), damit eine Nachricht an den Raum gehen kann."
 }

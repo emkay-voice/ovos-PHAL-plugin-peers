@@ -32,10 +32,18 @@ business and never forwarded:
                                 the code may also be the pairing link a house serves,
                                 http(s)://<house>/#t=… - pasted on a PC with no camera)
     ovos.peers.house.leave      {}
+    ovos.peers.probe            {}  look again at once at what answers here (a skill
+                                that answers an addressed offer, just started)
+    ovos.peers.sent             (sent) the end of an addressed send: {"id", "delivered",
+                                "unreachable", "refused"} (SPEC.md 2.4)
 
 Configuration, in mycroft.conf under PHAL.ovos-PHAL-plugin-peers:
 
-    offer           []: presets ("ovos.home") or names of custom_offers this device lends
+    offer           []: presets ("ovos.home") or names of custom_offers this device lends.
+                    An addressed preset (ovos.intercom) is offered by itself when
+                    something here answers it, unless turned off here
+    room            "": the room this device stands in ("kitchen"), so a
+                    message can be sent there by the room's name
     offer_groups    {ns: ["read", "control"]}: what the others may do with it
     custom_offers   [{"ns", "title", "requests": {group: [types]}, "events": [types],
                       "answers"?: {request: answer type}, "timeout"?: s, "opt_in"?: bool}]
@@ -68,7 +76,7 @@ from ovos_phal_plugin_peers.rendezvous import Rendezvous, peers_secret
 NAME = "ovos-PHAL-plugin-peers"
 CODE_PREFIX = "OVOS-PEERS-HOUSE-1:"
 DEFAULTS = {"enabled": True, "offer": [], "offer_groups": {}, "custom_offers": [], "borrow": {},
-            "interval": 30, "timeout": 5}
+            "interval": 30, "timeout": 5, "room": ""}
 #: seconds between looks while a connection is being set up
 FAST = 2
 #: how long a local plugin may take to answer the probe, and how often to ask again (s)
@@ -132,7 +140,8 @@ class PeersPlugin(PHALPlugin):
                                  kind="browser" if sys.platform == "emscripten" else "ovos",
                                  offers=self._offers(), timeout=float(self.config["timeout"]),
                                  borrow=self._borrow, allowed=self._allowed,
-                                 has_locally=self._has_locally, changed=self._changed)
+                                 has_locally=self._has_locally, changed=self._changed,
+                                 room=str(self.config.get("room") or "")[:40])
         if connector is None and auto:
             from ovos_phal_plugin_peers import webrtc
             connector = webrtc.make()
@@ -149,6 +158,7 @@ class PeersPlugin(PHALPlugin):
                          ("ovos.peers.house.leave", self.handle_house_leave),
                          ("ovos.peers.test", self.handle_test),
                          ("ovos.peers.form", self.handle_form),
+                         ("ovos.peers.probe", self.handle_probe),
                          ("ovos.peers.reload", self.handle_reload)]
         for topic, handler in self.handlers:
             self.bus.on(topic, handler)
@@ -194,6 +204,9 @@ class PeersPlugin(PHALPlugin):
     def _offers(self) -> dict:
         custom = {o.get("ns"): o for o in self.config.get("custom_offers") or [] if isinstance(o, dict)}
         names = list(self.config.get("offer") or [])
+        # an addressed preset: offered where something here answers it
+        names += [ns for ns, p in O.PRESETS.items() if p.get("addressed") and self._local.get(ns)
+                  and ns not in names]
         for ns, on in (self.state.get("offer") or {}).items():
             if on and ns not in names:
                 names.append(ns)
@@ -238,7 +251,9 @@ class PeersPlugin(PHALPlugin):
         except Exception:
             pass
         try:
-            return any(ep.name == plugin for ep in metadata.entry_points(group="opm.phal"))
+            # a PHAL plugin, or a skill (the intercom answers an addressed offer)
+            return any(ep.name == plugin for group in ("opm.phal", "opm.skill", "ovos.plugin.skill")
+                       for ep in metadata.entry_points(group=group))
         except Exception:
             return False
 
@@ -253,9 +268,9 @@ class PeersPlugin(PHALPlugin):
         """Ask the bus, for each preset whose plugin is installed here, whether
         it answers locally: its first "read" request, marked as peers' own so
         peers never forwards it. True if what is here changed."""
-        changed = False
+        changed = addressed = False
         for ns, preset in O.PRESETS.items():
-            if ns in self.exchange.offers:
+            if ns in self.exchange.offers and not preset.get("addressed"):
                 continue                        # lent from here: here by definition
             here = False
             if self._installed(ns):
@@ -268,7 +283,11 @@ class PeersPlugin(PHALPlugin):
             if self._local.get(ns) != here:
                 self._local[ns] = here
                 changed = True
-        if changed:
+                addressed = addressed or bool(preset.get("addressed"))
+        if addressed:
+            # an addressed offer comes and goes with what answers it here
+            self.exchange.set_offers(self._offers())
+        elif changed:
             self.exchange.recompute()
         return changed
 
@@ -487,6 +506,17 @@ class PeersPlugin(PHALPlugin):
             return self._answer(message, {"error": "peers.err.test", "failed": failed})
         self._answer(message, {"ok": True})
 
+    def handle_probe(self, message):
+        """A skill that answers an addressed offer has started: look now, not
+        in five minutes. In a thread - the probe waits on the bus."""
+        def probe():
+            try:
+                self._probed = time.monotonic()
+                self.probe()
+            except Exception as e:  # noqa: BLE001
+                LOG.error(f"{NAME}: probe: {e}")
+        threading.Thread(target=probe, daemon=True).start()
+
     def handle_form(self, message):
         """What the house forms show: the house's storage, without its token
         or password - never the code."""
@@ -501,6 +531,7 @@ class PeersPlugin(PHALPlugin):
         """The page saved this device's settings in mycroft.conf."""
         self.config = dict(DEFAULTS, **(message.data.get("config") or {}))
         self.exchange.timeout = float(self.config["timeout"])
+        self.exchange.room = str(self.config.get("room") or "")[:40]
         self.exchange.set_offers(self._offers())
         self._answer(message, self.status())
 

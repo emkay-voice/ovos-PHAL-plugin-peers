@@ -96,5 +96,8 @@
  "peers.err.unknown_offer": "Det kjenner ikke denne enheten.",
  "peers.err.nothing_borrowed": "Denne enheten låner ingenting, så det er ingenting å prøve.",
  "peers.err.link": "Lenken er allerede brukt eller utløpt. Lag en ny på husets side.",
- "peers.err.test": "En enhet som låner ut noe, svarte ikke. Er den på og på samme nettverk?"
+ "peers.err.test": "En enhet som låner ut noe, svarte ikke. Er den på og på samme nettverk?",
+ "peers.offer.ovos_intercom": "Meldinger mellom enhetene – \"si det på kjøkkenet\"",
+ "peers.settings.room": "Rommet enheten står i",
+ "peers.settings.room.hint": "Hvor den står («kjøkkenet»), så en melding kan sendes til rommet."
 }

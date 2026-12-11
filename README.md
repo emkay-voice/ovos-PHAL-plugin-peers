@@ -6,8 +6,9 @@ devices that belong together.
 
 > Forwarding, the house, My devices through
 > [ovos-PHAL-plugin-sync](https://github.com/emkay-voice/ovos-PHAL-plugin-sync),
-> WebRTC on a normal OVOS, Emkay in a browser (its own connector) and the
-> control-panel page work and are tested. See [SPEC.md](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/dev/SPEC.md) for the
+> WebRTC on a normal OVOS, Emkay in a browser (its own connector), messages
+> sent to a named device, a room or everyone, and the control-panel page work
+> and are tested. See [SPEC.md](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/dev/SPEC.md) for the
 > whole design and what is still open.
 
 Made for [Emkay](https://github.com/emkay-voice/emkay) and
@@ -44,6 +45,34 @@ the tablet.
 - **When the lender is away**, peers answers for it (`peer_unavailable`, with
   the device's name), so the skill can say which device isn't answering.
 
+## Sent, not lent: to a device, a room or everyone
+
+Some things aren't lent by one device but **sent** to others: *"send a
+message to the bedroom"*, *"say it in the kitchen"*, *"say it on all
+devices"*. Such an offer is **addressed** – every device that has it both
+sends and receives, and the request says who it is for:
+
+```python
+bus.emit(Message("ovos.intercom.message", {"text": "Dinner is ready"},
+                 {"peers_to": "kitchen", "peers_send": "my-id"}))   # a name, a room, an id, "all", or a list
+```
+
+- Each receiving device answers (`ovos.intercom.message.response`, with
+  `context.peers = {"from", "name", "send"}`), and peers ends with
+  `ovos.peers.sent {"id", "delivered", "unreachable", "refused"}`.
+- A name no device has is answered at once with `not_found`.
+- Names are found inside what was said: *"the bedroom"* and *"soveværelset"*
+  find the device called *Soveværelse*. The room is this device's `room`
+  setting.
+- **The receiver decides** who may send to it (`control`) – in the house, on
+  its page, device by device.
+- Only the offer's own request type crosses. It is text for the receiving
+  skill to say itself – never `speak`, never an utterance to handle.
+
+The `ovos.intercom` preset is the first: offered by itself wherever
+[ovos-skill-intercom](https://github.com/emkay-voice/ovos-skill-intercom)
+runs. Reminders and home alarms on every device come next. See SPEC.md 2.4.
+
 ## Two kinds of group
 
 - **My devices** – the group from ovos-PHAL-plugin-sync ("My Emkay"): one
@@ -68,6 +97,8 @@ ovos.peers.house.join       {"code"}
 ovos.peers.house.leave      {}
 ovos.peers.test             {} -> {"ok"} or an error: ask every lender something harmless
 ovos.peers.form             {} -> the house's storage for the panel's forms, never a token
+ovos.peers.probe            {}  look again now at what answers here (a skill just started)
+ovos.peers.sent             (sent) the end of an addressed send
 ```
 
 ## The control panel page
@@ -94,6 +125,7 @@ In mycroft.conf under `PHAL.ovos-PHAL-plugin-peers`:
 | `borrow` | all | `{"ovos.home": {"enabled": true, "from": null}}` |
 | `interval` | `30` | seconds between looks at the groups' storage (2 while connecting) |
 | `timeout` | `5` | seconds a request may take on the lending device |
+| `room` | `""` | the room this device stands in (`"kitchen"`), so a message can be sent to the room |
 
 Emkay Home with the home lends it with `"offer": ["ovos.home"]`. A device
 with `ovos-PHAL-plugin-home` installed has its own home and borrows none.

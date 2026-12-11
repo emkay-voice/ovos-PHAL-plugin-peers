@@ -96,5 +96,8 @@
  "peers.err.unknown_offer": "Gailu honek ez du hori ezagutzen.",
  "peers.err.nothing_borrowed": "Gailu honek ez du ezer mailegatzen, beraz ez dago ezer probatzeko.",
  "peers.err.link": "Esteka hori erabilita dago edo iraungi da. Egin berri bat etxearen orrian.",
- "peers.err.test": "Zerbait mailegatzen duen gailu batek ez du erantzun. Piztuta dago eta sare berean?"
+ "peers.err.test": "Zerbait mailegatzen duen gailu batek ez du erantzun. Piztuta dago eta sare berean?",
+ "peers.offer.ovos_intercom": "Gailuen arteko mezuak – \"esan sukaldean\"",
+ "peers.settings.room": "Gailu honen gela",
+ "peers.settings.room.hint": "Non dagoen (\"sukaldea\"), gelara mezu bat bidali ahal izateko."
 }

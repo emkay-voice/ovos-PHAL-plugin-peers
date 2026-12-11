@@ -2,7 +2,7 @@
 
 One JSON object per message (SPEC.md part 4.3):
 
-    {"v": 1, "op": "hello",    "device", "name", "kind", "offers", "borrowing"}
+    {"v": 1, "op": "hello",    "device", "name", "kind", "room", "offers", "borrowing"}
     {"v": 1, "op": "request",  "id", "message": {"type", "data", "context"}, "timeout_ms"}
     {"v": 1, "op": "response", "id", "message": {...}}
     {"v": 1, "op": "event",    "message": {...}}

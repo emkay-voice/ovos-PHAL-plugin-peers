@@ -1,6 +1,6 @@
-# Peers – lending what a device can do – draft 0.1
+# Peers – lending what a device can do – draft 0.2
 
-> **Status: draft.** The first implementation is this repo (0.0.1a1): forwarding, the house, My devices through sync, and WebRTC with aiortc on a normal OVOS. Emkay in a browser comes next (its own connector). Working name: *peers* (`ovos-PHAL-plugin-peers`, messages `ovos.peers.*`) – the name is open (part 8). Names, messages and fields can change until 0.1 is released.
+> **Status: draft.** The implementation is this repo (0.2): forwarding, the house, My devices through sync, WebRTC with aiortc on a normal OVOS and Emkay's own connector in a browser, and addressed offers (2.4). Working name: *peers* (`ovos-PHAL-plugin-peers`, messages `ovos.peers.*`) – the name is open (part 8). Names, messages and fields can still change.
 
 Several OpenVoiceOS devices that each **think for themselves**, but can **borrow from each other** what they can't do themselves.
 
@@ -74,11 +74,19 @@ Lending has one lender per namespace. Some things are not lent but **sent**: a s
 }
 ```
 
-- **`addressed: true`** – every device that has the offer both offers and borrows it; the one-lender rule (2.3) doesn't apply.
-- **Who it's for** is in `context.peers_to`: a device id, a device's name ("bedroom"), a room (when the house knows where each device stands), or `"all"`. A name matching no device is answered at once by peers with `not_found`, so the skill can say *"I don't know a bedroom"*.
-- **The answer** comes back from each receiver as always (`<type>.response`, with `context.peers.from`); for `"all"`, one answer per device, and peers ends with `ovos.peers.sent` `{id, delivered: [...], unreachable: [...]}`.
+- **`addressed: true`** – every device that has the offer both offers and borrows it; the one-lender rule (2.3) doesn't apply. A device without it neither sends nor receives.
+- **Who has it.** An addressed preset is offered by itself on a device where something answers it – the probe (`ovos.intercom.ping` for the intercom), asked again at once when the skill sends `ovos.peers.probe` as it starts. It can be turned off on the panel like any offer, and a custom offer can be addressed too.
+- **Who it's for** is in `context.peers_to`: a device id, a device's name ("bedroom"), a room, `"all"`, or a list of these. A device's room is the `room` setting (part 6), sent along in its hello and its peers file. Names and rooms are matched without case; a name said inside a longer phrase ("the bedroom", *"soveværelset"* for a device called *Soveværelse*) is found too – the device's name in what was said, never the reverse, the longest such name winning. A device is never sent its own message. A name matching no device is answered at once by peers with `not_found`, so the skill can say *"I don't know a bedroom"*.
+- **The answer** comes back from each receiver as always (`<type>.response`), one per device, with `context.peers = {"from", "name", "send"}`. A receiver that is away or doesn't answer in time is answered for by peers (`peer_unavailable`, `peer_timeout`), named the same way. Peers ends every send with `ovos.peers.sent`:
+
+  ```json
+  {"id": "…", "delivered": [{"id", "name"}], "unreachable": [{"id", "name"}], "refused": [{"id", "name"}]}
+  ```
+
+  `refused`: the receiver doesn't let this device send there (`not_allowed`), or its skill answered `"ok": false`. `unreachable`: away, too slow, or it no longer has the offer. The sender may choose the id with `context.peers_send`; each answer carries it as `context.peers.send`, so a skill waits for its own `ovos.peers.sent`. For a name matching nothing, `ovos.peers.sent` comes at once with `"error": "not_found"`.
+- **On the receiving device** the request arrives with `context.peers = {"from", "name", "request"}` – `name` is what this device calls the sender. `context.peers_to` and `context.peers_send` are taken off. A request without `context.peers` is the device's own, being sent: the receiving skill leaves it alone.
 - **Still never `speak`.** The message type is the skill's own; the skill on the receiving device decides to say it. A message is text to be spoken, never an utterance to be handled (part 5) – the intercom's boundary: it speaks messages, it never executes commands.
-- **Who may send** is set like any offer (part 5): the house may let the guest room tablet receive the house's announcements but not send to the bedroom.
+- **Who may send** is set on the receiver like any offer (part 5): `control` may send here, `read` may not. In My devices everything is allowed; in the house the receiver's page lists each device that may send to it (its hello says so), with *may control* / *may only ask* / *nothing*. The house may let the guest room tablet receive the house's announcements but not send to the bedroom.
 
 ## 3. On the bus
 
@@ -124,6 +132,8 @@ Codes: `peer_unavailable`, `peer_timeout`, `not_allowed`. The shape is the home 
 | `ovos.peers.house.join` | `{code}` | join the house |
 | `ovos.peers.house.leave` | – | leave the house; its devices are forgotten here |
 | `ovos.peers.test` | – | ask every lender something harmless (its first `read` request); `{ok}` or an error |
+| `ovos.peers.sent` | `{id, delivered, unreachable, refused}` | sent: the end of an addressed send (2.4) |
+| `ovos.peers.probe` | – | look again at once at what answers here – a skill answering an addressed offer has started |
 | `ovos.peers.form` | – | the house's storage for the panel's forms – never the token or the code |
 
 All of `ovos.peers.*` is the device's own business: only the device itself, through its control panel – never forwarded to or from a peer.
@@ -168,7 +178,7 @@ Once connected, a data channel stays open. Connecting again after a device went 
 JSON, one object per message:
 
 ```
-{"v": 1, "op": "hello",   "device", "name", "kind", "offers", "borrowing"}
+{"v": 1, "op": "hello",   "device", "name", "kind", "room", "offers", "borrowing"}
 {"v": 1, "op": "request", "id", "message": {"type", "data", "context"}, "timeout_ms"}
 {"v": 1, "op": "response","id", "message": {…}}
 {"v": 1, "op": "event",   "message": {…}}
@@ -194,20 +204,23 @@ In mycroft.conf under `PHAL."ovos-PHAL-plugin-peers"`:
   "offer": ["ovos.home"],
   "offer_groups": {"ovos.home": ["read", "control"]},
   "custom_offers": [],
-  "borrow": {"ovos.home": {"enabled": true, "from": null}}
+  "borrow": {"ovos.home": {"enabled": true, "from": null}},
+  "room": "kitchen"
 }
 ```
 
-- `offer` names presets or `custom_offers` (objects as in 2.2).
+- `offer` names presets or `custom_offers` (objects as in 2.2). An addressed preset needs no entry: it is offered where it is answered (2.4).
+- `room` is the room this device stands in, so an addressed message can name the room. Empty: only the device's name.
 - A `controlpanel.json` page, **Shared between my devices**: the group's devices and whether they are online, what this device offers (and to whom), what it borrows (and from whom), and a test button ("ask the Pi something").
 
 ## 7. Scope
 
 **In 0.1:** My devices (sync's group) and the house, WebRTC between devices on the LAN (no STUN), requests/responses and events, one lender per namespace, the `ovos.home` preset, the panel page, Guardian notes, errors as in 3.2. First test: an Emkay in a browser borrowing `ovos.home` from an OVOS with `ovos-home-plugin-demo`.
 
-**Next (0.2):**
+**In 0.2:** addressed offers (2.4) and the `ovos.intercom` preset – [ovos-skill-intercom](https://github.com/emkay-voice/ovos-skill-intercom) sends through them: "send a message to the bedroom", "say it in the kitchen", "say it on all devices". Reminders and home alarms on every device (emkay-home#50) use the same piece next.
 
-- **Saying things on another device** – addressed offers (2.4): the intercom, "say it in the kitchen" and "say it on all devices", for reminders and home alarms (emkay-home#50). One piece, used by all three.
+**Next:**
+
 - **MIDI** – a device with a keyboard or a real synth lends `ovos.phal.midi.*`.
 - **A browser's senses** – a phone lends what [ovos-phal-plugin-browser](https://github.com/emkay-voice/ovos-phal-plugin-browser) can give (location, light, camera snapshot) to a Pi that has none – still off by default, and asked on the phone.
 - **Ask the others** – when nothing on this device can answer, an opt-in last step in the pipeline: *"I can't do that here – shall I ask the work PC?"*. Opt-in and last, because fallback by utterance is easily grabbed by solvers before it.
