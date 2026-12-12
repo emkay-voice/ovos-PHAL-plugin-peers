@@ -67,7 +67,7 @@ class Rendezvous:
         ex = self.exchange
         from ovos_phal_plugin_peers import offers as O
         return {"device": ex.device, "name": ex.name, "kind": ex.kind, "room": ex.room, "seen": time.time(),
-                "offers": [O.public(o) for o in ex.offers.values()], "signals": self.signals}
+                "offers": O.shared(ex.offers.values()), "signals": self.signals}
 
     def tick(self) -> bool:
         """Look once. True while a connection is being set up (look again soon)."""

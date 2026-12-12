@@ -1,4 +1,4 @@
-# <img src='https://raw.githubusercontent.com/emkay-voice/ovos-PHAL-plugin-peers/dev/icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-PHAL-plugin-peers
+# <img src='https://raw.githubusercontent.com/emkay-voice/ovos-PHAL-plugin-peers/main/icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-PHAL-plugin-peers
 
 Several OpenVoiceOS devices that each **think for themselves**, but **borrow
 from each other** what they can't do themselves – over the LAN only, between
@@ -8,7 +8,7 @@ devices that belong together.
 > [ovos-PHAL-plugin-sync](https://github.com/emkay-voice/ovos-PHAL-plugin-sync),
 > WebRTC on a normal OVOS, Emkay in a browser (its own connector), messages
 > sent to a named device, a room or everyone, and the control-panel page work
-> and are tested. See [SPEC.md](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/dev/SPEC.md) for the
+> and are tested. See [SPEC.md](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/main/SPEC.md) for the
 > whole design and what is still open.
 
 Made for [Emkay](https://github.com/emkay-voice/emkay) and
@@ -66,6 +66,9 @@ bus.emit(Message("ovos.intercom.message", {"text": "Dinner is ready"},
   setting.
 - **The receiver decides** who may send to it (`control`) – in the house, on
   its page, device by device.
+- A device can **send only** – a Home with no speaker: its skill answers
+  peers' probe with `{"receive": false}`, and the others never see it as a
+  receiver, not even for "all".
 - Only the offer's own request type crosses. It is text for the receiving
   skill to say itself – never `speak`, never an utterance to handle.
 

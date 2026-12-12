@@ -230,3 +230,38 @@ def test_real_webrtc_to_all(make, storage):
                     "unreachable": [], "refused": []}
     assert [m.data["text"] for m in pi.ic.heard] == ["dinner is ready"]
     assert pi.ic.heard[0].context["peers"]["name"] == "Bedroom"
+
+
+# -- send only: a device that takes no messages (a Home with no speaker) ------
+
+def test_a_send_only_device_sends_but_is_never_sent_to():
+    living, living_ic = device("a-living", "Living room")
+    bus = Bus()
+    home = Exchange(bus, "h-home", "Emkay Home", offers={INTERCOM: dict(O.clean(INTERCOM), send_only=True)},
+                    timeout=0.3)
+    home_ic = FakeIntercom(bus)
+    link = join(living, home)
+    # the others never learn it takes messages
+    assert INTERCOM not in living.known["h-home"]["offers"]
+    assert living.targets(INTERCOM, "all") == []
+    # it sends all the same
+    sent = send(home, "living room")
+    assert [m.data["text"] for m in living_ic.heard] == ["dinner is ready"]
+    assert sent.data["delivered"] == [{"id": "a-living", "name": "Living room"}]
+    # and refuses what is sent to it anyway
+    got = []
+    link.on_frame = lambda l, f: got.append(f)
+    link.send("request", id="x", message={"type": "ovos.intercom.message", "data": {"text": "hi"}})
+    assert got[-1]["code"] == "not_offered" and home_ic.heard == []
+
+
+def test_a_skill_that_takes_no_messages_makes_the_offer_send_only(make, storage):
+    pi, tab = _intercom_devices(make, storage)
+    pi.bus.remove_all_listeners("ovos.intercom.ping")
+    pi.bus.on("ovos.intercom.ping", lambda m: pi.bus.emit(m.response({"ok": True, "receive": False})))
+    pi.probe()
+    assert pi.exchange.offers[INTERCOM]["send_only"] is True
+    settle(pi, tab)
+    assert INTERCOM not in tab.exchange.known["a-pi"]["offers"]
+    pi.bus.emit(Message("ovos.intercom.message", {"text": "hi"}, {"peers_to": "bedroom"}))
+    assert [m.data["text"] for m in tab.ic.heard] == ["hi"]

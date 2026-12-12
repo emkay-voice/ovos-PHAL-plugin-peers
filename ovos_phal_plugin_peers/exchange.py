@@ -138,7 +138,7 @@ class Exchange:
         group = O.group_of(offer, msg.msg_type) if offer else None
         if not rid:
             return
-        if group is None or O.never(msg.msg_type):
+        if group is None or O.never(msg.msg_type) or offer.get("send_only"):
             link.send("error", id=rid, code="not_offered")
             self.note("in", link.device, msg.msg_type, False)
             return
@@ -522,7 +522,7 @@ class Exchange:
         borrowing = self._borrowing(link.device)
         with self.lock:
             self._told[link.device] = borrowing
-            offers = [O.public(o) for o in self.offers.values()]
+            offers = O.shared(self.offers.values())
         link.send("hello", device=self.device, name=self.name, kind=self.kind, room=self.room,
                   offers=offers, borrowing=borrowing)
 
