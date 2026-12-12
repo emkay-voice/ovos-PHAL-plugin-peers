@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ovos-PHAL-plugin-peers"
-version = "0.2.0"
+version = "0.3.0"
 description = "OpenVoiceOS PHAL plugin: devices that each think for themselves but borrow from each other what they can't do - the home's lights, a MIDI keyboard - over the LAN only, between your own devices"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -40,7 +40,7 @@ test = ["pytest"]
 Homepage = "https://github.com/emkay-voice/ovos-PHAL-plugin-peers"
 Issues = "https://github.com/emkay-voice/ovos-PHAL-plugin-peers/issues"
 Emkay = "https://github.com/emkay-voice/emkay"
-Icon = "https://raw.githubusercontent.com/emkay-voice/ovos-PHAL-plugin-peers/dev/icon.png"
+Icon = "https://raw.githubusercontent.com/emkay-voice/ovos-PHAL-plugin-peers/main/icon.png"
 
 [project.entry-points."opm.phal"]
 "ovos-PHAL-plugin-peers" = "ovos_phal_plugin_peers:PeersPlugin"

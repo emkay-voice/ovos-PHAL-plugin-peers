@@ -33,7 +33,9 @@ business and never forwarded:
                                 http(s)://<house>/#t=… - pasted on a PC with no camera)
     ovos.peers.house.leave      {}
     ovos.peers.probe            {}  look again at once at what answers here (a skill
-                                that answers an addressed offer, just started)
+                                that answers an addressed offer, just started, or
+                                stopped or started taking messages: its probe answer
+                                {"receive": false} makes the offer send-only)
     ovos.peers.sent             (sent) the end of an addressed send: {"id", "delivered",
                                 "unreachable", "refused"} (SPEC.md 2.4)
 
@@ -204,7 +206,8 @@ class PeersPlugin(PHALPlugin):
     def _offers(self) -> dict:
         custom = {o.get("ns"): o for o in self.config.get("custom_offers") or [] if isinstance(o, dict)}
         names = list(self.config.get("offer") or [])
-        # an addressed preset: offered where something here answers it
+        # an addressed preset: offered where something here answers it - to
+        # send only, when it answered that this device takes no messages
         names += [ns for ns, p in O.PRESETS.items() if p.get("addressed") and self._local.get(ns)
                   and ns not in names]
         for ns, on in (self.state.get("offer") or {}).items():
@@ -218,6 +221,8 @@ class PeersPlugin(PHALPlugin):
             offer = custom.get(ns) or O.PRESETS.get(ns)
             if offer and ns in groups:
                 offer = dict(offer, groups=groups[ns])
+            if offer and offer.get("addressed") and self._local.get(ns) == "send":
+                offer = dict(offer, send_only=True)
             offer = O.clean(offer)
             if offer:
                 result[offer["ns"]] = offer
@@ -280,6 +285,9 @@ class PeersPlugin(PHALPlugin):
                     answer = self.bus.wait_for_response(Message(ask, {}, {"peers": {"probe": True}}),
                                                         O.answer_type(preset, ask), timeout=PROBE)
                     here = answer is not None
+                    # an addressed offer answered here, but no messages taken: send only
+                    if here and preset.get("addressed") and (answer.data or {}).get("receive") is False:
+                        here = "send"
             if self._local.get(ns) != here:
                 self._local[ns] = here
                 changed = True

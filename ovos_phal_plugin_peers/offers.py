@@ -218,8 +218,16 @@ def clean(offer) -> dict:
             "groups": groups, "timeout": timeout, "opt_in": bool(offer.get("opt_in")),
             "alongside": bool(offer.get("alongside")),
             "addressed": bool(offer.get("addressed")),
+            # addressed, but this device only sends: never told to the others
+            "send_only": bool(offer.get("send_only")),
             # asked on this device only, never sent anywhere: is it answered here?
             "probe": offer.get("probe") if isinstance(offer.get("probe"), str) else None}
+
+
+def shared(offers) -> list:
+    """What other devices are told about this device's offers: all but the
+    addressed ones it only sends with (it takes no messages itself)."""
+    return [public(o) for o in offers if not o.get("send_only")]
 
 
 def public(offer: dict) -> dict:
