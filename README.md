@@ -151,6 +151,10 @@ pip install -e ".[webrtc,test]"
 pytest tests      # includes two devices connecting over real WebRTC, meeting only through a folder
 ```
 
+## Questions and ideas
+
+Ask, share an idea or show what you made in [Emkay's discussions](https://github.com/orgs/emkay-voice/discussions) – reading needs no account. Something that doesn't work goes in this repo's [issues](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/issues).
+
 ## License
 
 Apache-2.0. Made by [emkay-voice](https://github.com/emkay-voice), maintained by Andreas Lorensen.
