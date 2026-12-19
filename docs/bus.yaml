@@ -1,0 +1,58 @@
+# The bus messages this repo sends and hears – read by the Emkay technical manual
+# (emkay.ai/technical-manual), format: github.com/emkay-voice/design/blob/main/guide/bus.md
+
+about: Besides its own ovos.peers.* messages, peers forwards the requests and events of the offers it borrows and
+  lends (ovos.home.*, ovos.calendar.*, ovos.media.*, ovos.persona.*, ovos.intercom.*) – their names come from the
+  offers (SPEC.md part 2, LENDING.md), not from peers' code.
+emits:
+  ovos.network.request:
+    when: one request to or from a peer, in the network log's format, so Guardian can say "asked the Pi by the router
+      to turn off a light"
+    data: '{bytes, direction, host, kind, message, method, peer, service, status, t, who}'
+  ovos.peers.changed:
+    when: a device came online, went offline, or changed its offers
+    data: '{devices}'
+  ovos.peers.sent:
+    when: the end of a send, once every device has answered or failed
+    data: '{id, delivered, unreachable, refused}'
+listens:
+  ovos.peers.borrow.update:
+    does: 'control panel: what this device borrows, and from which device'
+    data: '{ns, borrow: true|false, from?}'
+    reply: 'panel: what this device borrows, and from which device'
+  ovos.peers.form:
+    does: 'what the house forms show: the house''s storage, without its token or password – never the code'
+    reply: the house's storage for the panel's forms – never the token or the code
+  ovos.peers.get:
+    does: answers with the devices, what each offers, and what this device offers and borrows
+    reply: '{devices: [{id, name, kind, group, online, offers}], offering, borrowing}'
+  ovos.peers.house.join:
+    does: joins the house with a code
+    data: '{code}'
+    reply: join the house
+  ovos.peers.house.leave:
+    does: leaves the house – its devices are forgotten here
+    reply: leave the house; its devices are forgotten here
+  ovos.peers.house.pair:
+    does: answers with the code another device joins the house with (shown as a QR)
+    reply: '{code} – the code another device joins the house with, shown as a QR'
+  ovos.peers.house.setup:
+    does: starts the house on this device, with its storage
+    data: '{type, …storage}'
+    reply: start the house on this device
+  ovos.peers.offer.update:
+    does: 'control panel: what this device offers, and to which groups'
+    data: '{ns, offer: true|false, groups?}'
+    reply: 'panel: what this device offers, and which groups'
+  ovos.peers.permit:
+    does: 'control panel, on the lender: what a device in the house may do here'
+    data: '{device, ns, groups}'
+    reply: 'panel, on the lender: what a device in the house may do here'
+  ovos.peers.probe:
+    does: 'A skill that answers an addressed offer has started: look now, not in five minutes'
+    reply: look again at once at what answers here – a skill answering an addressed offer has started
+  ovos.peers.reload:
+    does: the page saved this device's settings in mycroft.conf
+  ovos.peers.test:
+    does: ask every lender something harmless (the first thing it lets everyone ask) and say whether it answered
+    reply: ask every lender something harmless (its first read request); {ok} or an error
