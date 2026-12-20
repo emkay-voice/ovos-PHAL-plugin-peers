@@ -161,3 +161,25 @@ def test_one_that_answers_again_is_asked_again(house):
     house.tab.recompute()
     assert house.tab.borrowed["ovos.home"] == "pc"
     pc.close()
+
+
+def test_a_chosen_lender_that_doesnt_answer_gives_way(house):
+    """Borrowing the home chosen to be from Arbejds-PC: while it doesn't
+    answer, the house's home is used - and the choice is kept."""
+    pc = _work_pc(house)
+    house.tab.borrow_cfg = lambda ns: {"enabled": True, "from": "pc"}
+    house.tab.recompute()
+    assert house.tab.borrowed["ovos.home"] == "pc"
+    house.tab_bus.emit(Message("ovos.home.get"))
+    time.sleep(0.6)
+    assert house.tab_bus.last("ovos.home.get.response").data["ok"] is True
+    assert house.tab.borrowed["ovos.home"] == "pi"
+    pc.close()
+
+
+def test_a_chosen_lender_that_is_away_gives_way(house):
+    house.connect()
+    house.tab.learn("pc", "Arbejds-PC", "browser", [O.public(O.clean("ovos.home"))], group="mine")
+    house.tab.borrow_cfg = lambda ns: {"enabled": True, "from": "pc"}
+    house.tab.recompute()
+    assert house.tab.borrowed["ovos.home"] == "pi"

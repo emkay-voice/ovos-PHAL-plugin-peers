@@ -228,8 +228,11 @@ class Exchange:
                 online = [d for d in order if d in self.links]
                 # one that lent but didn't answer waits while another can
                 online = [d for d in online if not self._passed_over(d)] or online
-                if cfg.get("from") in lenders:
-                    new[ns] = cfg["from"]
+                chosen = cfg.get("from")
+                if chosen in lenders and (chosen in online or not online):
+                    # the one chosen on the panel - while it is there and
+                    # answers; else another that lends the same is used
+                    new[ns] = chosen
                 elif self.borrowed.get(ns) in online:
                     new[ns] = self.borrowed[ns]      # don't hop while it works
                 else:
