@@ -256,3 +256,42 @@ def test_a_home_that_runs_here_is_not_borrowed(make, storage):
     ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
     settle(pi, tab)
     assert tab.exchange.borrowed == {}
+
+
+def test_a_browser_lends_only_what_answers_in_it(make, storage):
+    """An Emkay in a browser that was told to lend the home - it has none -
+    lends nothing of it, and borrows the house's (emkay#398)."""
+    pi = make("The house", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Emkay", "b-tab")
+    tab._browser = True
+    pi._has_locally = lambda ns: ns == "ovos.home"
+    FakeHome(pi.bus)
+    # what its panel says, wrongly: lend the home and the house's scanner
+    tab.bus.emit(Message("ovos.peers.offer.update", {"ns": "ovos.home", "offer": True}))
+    tab.bus.emit(Message("ovos.peers.offer.update", {"ns": "ovos.netscan", "offer": True}))
+    tab._installed = lambda ns: ns == "ovos.home"      # the package is there, nothing runs
+    tab.probe()
+    assert "ovos.home" not in tab.exchange.offers and "ovos.netscan" not in tab.exchange.offers
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    settle(pi, tab)
+    assert tab.exchange.borrowed.get("ovos.home") == "a-pi"
+    assert ask(tab.bus, "ovos.home.get").data["ok"]
+
+
+def test_a_browser_lends_what_does_answer_in_it(make):
+    tab = make("Emkay", "b-tab")
+    tab._browser = True
+    tab.bus.on("ovos.calendar.calendars.get", lambda m: tab.bus.emit(m.response({"calendars": []})))
+    tab.bus.emit(Message("ovos.peers.offer.update", {"ns": "ovos.calendar", "offer": True}))
+    assert "ovos.calendar" not in tab.exchange.offers       # not asked yet
+    tab._installed = lambda ns: ns == "ovos.calendar"
+    tab.probe()
+    assert "ovos.calendar" in tab.exchange.offers
+
+
+def test_a_house_lends_what_it_is_told_to(make):
+    pi = make("The house", "a-pi", {"offer": ["ovos.home"]})
+    pi._installed = lambda ns: False
+    pi.probe()
+    assert "ovos.home" in pi.exchange.offers

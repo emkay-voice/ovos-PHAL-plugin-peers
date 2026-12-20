@@ -117,6 +117,11 @@ class PeersPlugin(PHALPlugin):
 
     def __init__(self, bus=None, config=None, state=None, sync_file=None, connector=None, auto=True):
         self._auto = auto                       # False in tests: no timers, look() by hand
+        # a look may come before the connector is set below (the template's
+        # thread): it then finds none, and connects at the next look
+        self.connector = None
+        # a browser (Emkay) lends only what answers in it (_offers)
+        self._browser = sys.platform == "emscripten"
         self.dir = Path(state) if state else state_dir()
         self.sync_file = Path(sync_file) if sync_file else sync_state()
         self.lock = threading.RLock()
@@ -219,6 +224,13 @@ class PeersPlugin(PHALPlugin):
         result = {}
         for ns in names:
             offer = custom.get(ns) or O.PRESETS.get(ns)
+            if (self._browser and ns not in custom and offer and not offer.get("addressed")
+                    and not self._local.get(ns)):
+                # A browser has no home, no network scanner, no speakers of the
+                # house: a preset is lent from it only where something in it
+                # answers (the probe). Lending what isn't there would also keep
+                # it from borrowing the real one from the house.
+                continue
             if offer and ns in groups:
                 offer = dict(offer, groups=groups[ns])
             if offer and offer.get("addressed") and self._local.get(ns) == "send":
@@ -275,7 +287,7 @@ class PeersPlugin(PHALPlugin):
         peers never forwards it. True if what is here changed."""
         changed = addressed = False
         for ns, preset in O.PRESETS.items():
-            if ns in self.exchange.offers and not preset.get("addressed"):
+            if ns in self.exchange.offers and not preset.get("addressed") and not self._browser:
                 continue                        # lent from here: here by definition
             here = False
             if self._installed(ns):
@@ -292,8 +304,9 @@ class PeersPlugin(PHALPlugin):
                 self._local[ns] = here
                 changed = True
                 addressed = addressed or bool(preset.get("addressed"))
-        if addressed:
-            # an addressed offer comes and goes with what answers it here
+        if addressed or (changed and self._browser):
+            # an addressed offer comes and goes with what answers it here -
+            # in a browser every offer does (_offers)
             self.exchange.set_offers(self._offers())
         elif changed:
             self.exchange.recompute()
