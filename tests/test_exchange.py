@@ -109,3 +109,55 @@ def test_guardian_hears_a_lender_that_is_away(house):
     house.tab.learn("pi", "Pi by the router", "ovos", [O.public(O.clean("ovos.home"))])
     ask(house.tab_bus, "ovos.home.get")
     assert house.tab_bus.last("ovos.network.request").data["status"] == 0
+
+
+def _work_pc(house):
+    """A device of mine that says it lends the home - and has none (an old
+    Emkay in a browser): it comes before the house, and never answers."""
+    from ovos_phal_plugin_peers.exchange import Exchange
+    from ovos_phal_plugin_peers.link import loopback
+    from tests.conftest import Bus
+    pc = Exchange(Bus(), "pc", "Arbejds-PC", kind="browser", offers={"ovos.home": O.clean("ovos.home")})
+    to_pc, to_tab = loopback("tab", "pc")
+    pc.add_link(to_tab)
+    house.tab.add_link(to_pc)
+    house.tab.learn("pc", group="mine")
+    house.connect()
+    house.tab.recompute()
+    return pc
+
+
+def test_a_question_goes_to_another_lender_when_one_doesnt_answer(house):
+    pc = _work_pc(house)
+    assert house.tab.borrowed["ovos.home"] == "pc"
+    house.tab_bus.emit(Message("ovos.home.get"))
+    time.sleep(0.6)
+    answer = house.tab_bus.last("ovos.home.get.response")
+    assert answer.data["ok"] is True                    # from the house
+    assert house.home.asked[-1].msg_type == "ovos.home.get"
+    assert "peers_again" not in house.home.asked[-1].context
+    # and from now on the house is asked first
+    assert house.tab.borrowed["ovos.home"] == "pi"
+    assert ask(house.tab_bus, "ovos.home.set", {"set": {"on": False}}).data["ok"] is True
+    pc.close()
+
+
+def test_something_to_do_is_not_done_twice(house):
+    pc = _work_pc(house)
+    house.tab_bus.emit(Message("ovos.home.set", {"set": {"on": False}}))
+    time.sleep(0.6)
+    answer = house.tab_bus.last("ovos.home.set.response")
+    assert answer.data["error"]["code"] == "peer_timeout"
+    assert answer.data["error"]["peer"] == "Arbejds-PC"
+    assert not house.home.asked                         # it may have been done there
+    assert house.tab.borrowed["ovos.home"] == "pi"      # said again, it goes to the house
+    assert ask(house.tab_bus, "ovos.home.set", {"set": {"on": False}}).data["ok"] is True
+    pc.close()
+
+
+def test_one_that_answers_again_is_asked_again(house):
+    pc = _work_pc(house)
+    house.tab.passed_over["pc"] = 0                     # its time is up
+    house.tab.recompute()
+    assert house.tab.borrowed["ovos.home"] == "pc"
+    pc.close()
