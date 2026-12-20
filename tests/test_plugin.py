@@ -295,3 +295,35 @@ def test_a_house_lends_what_it_is_told_to(make):
     pi._installed = lambda ns: False
     pi.probe()
     assert "ovos.home" in pi.exchange.offers
+
+
+def test_a_link_gone_on_the_other_side_is_made_again(make, storage):
+    """An Emkay's page is reloaded: its end of the link is gone, the house's
+    never heard. The Emkay's file says it isn't connected to the house, so
+    the house drops its end and they connect again."""
+    pi = make("The house", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Emkay", "b-tab")
+    tab._has_locally = pi._has_locally = lambda ns: False
+    FakeHome(pi.bus)
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    settle(pi, tab)
+    assert "b-tab" in pi.exchange.links and "a-pi" in tab.exchange.links
+    # the page is reloaded: only the Emkay's end goes
+    gone = tab.exchange.links.pop("a-pi")
+    gone.on_close = None
+    tab.exchange.recompute()
+    pi.groups["house"].since["b-tab"] -= 60              # the house's link came up a while ago
+    settle(tab, pi, tab, pi, tab, pi)
+    assert "a-pi" in tab.exchange.links
+    assert pi.exchange.links["b-tab"] is not None
+    assert ask(tab.bus, "ovos.home.get").data["ok"] is True
+
+
+def test_a_device_says_who_it_is_connected_to(make, storage):
+    pi = make("The house", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Emkay", "b-tab")
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    settle(pi, tab)
+    assert tab.groups["house"]._own()["linked"] == ["a-pi"]

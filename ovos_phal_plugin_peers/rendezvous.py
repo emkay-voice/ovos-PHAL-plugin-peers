@@ -29,6 +29,9 @@ from ovos_phal_plugin_sync.backends import BackendError, make as make_backend
 NAME = "ovos-PHAL-plugin-peers"
 #: an offer nobody answered is made again after this (s)
 STALE = 45
+#: a link the other device's file, written this long after it came up (s),
+#: doesn't list is gone there (its page was reloaded): it is made again
+GONE_THERE = 10
 
 
 def peers_secret(secret: str) -> str:
@@ -56,6 +59,7 @@ class Rendezvous:
         self.claim = claim or (lambda device, group: True)
         self.backend = make_backend(storage, crypto.group_id(self.secret))
         self.signals = {}
+        self.since = {}                # device -> when its link was first seen here
         self.seen = {}        # file name -> (tag, data)
         self.problem = ""
 
@@ -67,7 +71,10 @@ class Rendezvous:
         ex = self.exchange
         from ovos_phal_plugin_peers import offers as O
         return {"device": ex.device, "name": ex.name, "kind": ex.kind, "room": ex.room, "seen": time.time(),
-                "offers": O.shared(ex.offers.values()), "signals": self.signals}
+                "offers": O.shared(ex.offers.values()), "signals": self.signals,
+                # the devices this one is connected to: a device that still
+                # thinks it is connected here, and isn't, sees it (_connect)
+                "linked": sorted(ex.links)}
 
     def tick(self) -> bool:
         """Look once. True while a connection is being set up (look again soon)."""
@@ -112,9 +119,26 @@ class Rendezvous:
 
     def _connect(self, device, data) -> bool:
         if device in self.exchange.links:
+            since = self.since.setdefault(device, time.time())
+            theirs = data.get("linked")
+            if isinstance(theirs, list) and self.me not in theirs \
+                    and float(data.get("seen") or 0) > since + GONE_THERE:
+                # They aren't connected to this device any more (an Emkay
+                # whose page was reloaded), but the link here never heard it
+                # end: without this, nobody would ever connect again.
+                LOG.info(f"{NAME}: {data.get('name') or device} isn't connected here any more: connecting again")
+                self.since.pop(device, None)
+                self.signals.pop(device, None)            # a new offer or answer, now
+                link = self.exchange.links.get(device)
+                if link is not None:
+                    link.close()
+                    if self.exchange.links.get(device) is link:
+                        self.exchange._closed(link)
+                return True
             if self.signals.pop(device, None) is not None:
                 LOG.info(f"{NAME}: connected to {data.get('name') or device}")
             return False
+        self.since.pop(device, None)
         if not self.connector or time.time() - float(data.get("seen") or 0) > self.online:
             self.signals.pop(device, None)
             return False
