@@ -34,7 +34,7 @@ dependencies = [
 # cryptography < 45 is what pyOpenSSL 24 asks anyway: said here so pip finds
 # it at once next to many other packages instead of backtracking too deep)
 webrtc = ["aiortc>=1.10,<1.11", "av>=12,<14", "pyopenssl>=24.3,<25", "cryptography>=41,<45"]
-test = ["pytest"]
+test = ["pytest", "ovos-bus-names>=0.1.0a1"]
 
 [project.urls]
 Homepage = "https://github.com/emkay-voice/ovos-PHAL-plugin-peers"
