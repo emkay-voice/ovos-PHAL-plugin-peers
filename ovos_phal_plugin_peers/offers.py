@@ -29,7 +29,10 @@ GROUPS = ("read", "control", "admin")
 NEVER = ("recognizer_loop:*", "speak", "speak:*", "mycroft.audio.*", "ovos.audio.*",
          "ovos.common_play.*", "ovos.utterance.*", "ovos.intent.*", "intent.*", "intent_failure",
          "mycroft.skills.*", "ovos.skills.*", "ovos.pip.*", "configuration.*", "mycroft.mic.*",
-         "ovos.mic.*", "mycroft.stop", "stop", "ovos.sync.*", "ovos.peers.*")
+         "ovos.mic.*", "mycroft.stop", "stop", "ovos.sync.*", "ovos.peers.*",
+         # the other name of each one above (ovos-spec-tools' MIGRATION_MAP): never under either
+         "ovos.listener.*", "ovos.stop", "ovos.fallback.*", "mycroft.awoken", "complete_intent_failure",
+         "detach_intent", "mycroft.skill.enable_intent", "mycroft.skill.disable_intent")
 
 PRESETS = {
     # the home contract, emkay-voice/ovos-PHAL-plugin-home SPEC.md part 2
