@@ -62,6 +62,11 @@ TEXT = {"peer_unavailable": "the device that lends this can't be reached",
         "not_found": "no device here is called that"}
 #: what ends a send to one or more devices
 SENT = "ovos.peers.sent"
+#: a lender that didn't answer is passed over for this long (s) while
+#: another device lends the same - and asked again after it
+PASS_OVER = 300
+#: what a lender that didn't answer gets: nothing was done there
+NO_ANSWER = ("peer_unavailable", "peer_timeout")
 
 
 def norm(text) -> str:
@@ -109,6 +114,7 @@ class Exchange:
         self._borrow_types = set()
         self._addressed_types = set()
         self._told = {}            # device -> what its last hello from here said was used there
+        self.passed_over = {}      # device -> until when (monotonic): it lent, but didn't answer
         self.set_offers(offers or {})
 
     # ---- what this device lends -------------------------------------------
@@ -157,6 +163,7 @@ class Exchange:
         context.pop("peers_borrow", None)          # here it is an ordinary request
         context.pop("peers_to", None)              # it has arrived: never sent on from here
         context.pop("peers_send", None)
+        context.pop("peers_again", None)
         context["peers"] = {"from": link.device, "request": rid, "name": self._who(link.device)}
         LOG.info(f"{NAME}: {msg.msg_type} for {self._who(link.device)}")
         self.bus.emit(Message(msg.msg_type, msg.data, context))
@@ -219,6 +226,8 @@ class Exchange:
                 # My devices first, then the house
                 order = sorted(lenders, key=lambda d: (self.known[d].get("group") != "mine", d))
                 online = [d for d in order if d in self.links]
+                # one that lent but didn't answer waits while another can
+                online = [d for d in online if not self._passed_over(d)] or online
                 if cfg.get("from") in lenders:
                     new[ns] = cfg["from"]
                 elif self.borrowed.get(ns) in online:
@@ -272,6 +281,8 @@ class Exchange:
             return                                  # this device answers it itself
         if link is None:
             self.note("out", lender, message.msg_type, False)
+            if offer and self._no_answer(message, lender, offer, "peer_unavailable"):
+                return
             return self._fail(message, "peer_unavailable", lender, offer)
         rid = uuid.uuid4().hex
         timeout = (offer or {}).get("timeout") or self.timeout
@@ -286,6 +297,31 @@ class Exchange:
     def _timed_out(self, rid):
         self._finish(rid, error="peer_timeout")
 
+    def _passed_over(self, device) -> bool:
+        return time.monotonic() < self.passed_over.get(device, 0)
+
+    def _no_answer(self, message, lender, offer, error) -> bool:
+        """A lender didn't answer: pass it over for a while, and borrow from
+        another device that lends the same, if there is one. A question is
+        asked again there at once - so is anything that never reached the
+        lender. Something to do that reached it and went unanswered is not:
+        it may have been done, and twice may be wrong (a toggle). True when
+        it was asked again."""
+        with self.lock:
+            self.passed_over[lender] = time.monotonic() + PASS_OVER
+        self.recompute()
+        with self.lock:
+            ns = O.ns_of(message.msg_type, self.borrowed)
+            other = self.borrowed.get(ns) if ns else None
+        if not other or other == lender or (message.context or {}).get("peers_again"):
+            return False
+        if error != "peer_unavailable" and O.group_of(offer, message.msg_type) != "read":
+            return False
+        LOG.info(f"{NAME}: {self._who(lender)} didn't answer {message.msg_type}: asking {self._who(other)}")
+        self._borrower_request(Message(message.msg_type, message.data,
+                                       dict(message.context or {}, peers_again=True)))
+        return True
+
     def _finish(self, rid, answer=None, error=None):
         with self.lock:
             entry = self.pending.pop(rid, None)
@@ -296,6 +332,10 @@ class Exchange:
         data = (answer or {}).get("data") or {}
         ok = not error and data.get("ok", True) is not False
         self.note("out", lender, message.msg_type, ok)
+        if error in NO_ANSWER and not send and offer and self._no_answer(message, lender, offer, error):
+            return
+        if not error:
+            self.passed_over.pop(lender, None)          # it answers again
         if error:
             self._fail(message, error, lender, offer, send)
         else:
