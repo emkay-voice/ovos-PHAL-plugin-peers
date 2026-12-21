@@ -327,3 +327,19 @@ def test_a_device_says_who_it_is_connected_to(make, storage):
     ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
     settle(pi, tab)
     assert tab.groups["house"]._own()["linked"] == ["a-pi"]
+
+
+def test_a_group_made_before_the_connector_still_connects(make, storage):
+    """A look while the plugin starts makes the group with no connector yet: it gets it at the next look."""
+    pi = make("The house", "a-pi", {"offer": ["ovos.home"]})
+    tab = make("Emkay", "b-tab")
+    tab._has_locally = pi._has_locally = lambda ns: False
+    FakeHome(pi.bus)
+    ask(pi.bus, "ovos.peers.house.setup", storage)
+    ask(tab.bus, "ovos.peers.house.join", {"code": ask(pi.bus, "ovos.peers.house.pair").data["code"]})
+    connector, pi.connector = pi.connector, None
+    pi.look()                                           # the group is made with no connector
+    assert pi.groups["house"].connector is None
+    pi.connector = connector                            # as __init__ sets it a moment later
+    settle(pi, tab)
+    assert "b-tab" in pi.exchange.links and ask(tab.bus, "ovos.home.get").data["ok"]
