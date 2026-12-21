@@ -333,6 +333,10 @@ class PeersPlugin(PHALPlugin):
         house = self.state.get("house") or {}
         if house.get("secret") and house.get("storage"):
             wanted["house"] = (house["secret"], house["storage"])
+        for r in self.groups.values():
+            # a group made before the connector was set (a look while the plugin was starting) gets it now
+            if r.connector is not self.connector:
+                r.connector = self.connector
         for group in list(self.groups):
             r = self.groups[group]
             if group not in wanted or (r.storage, r.secret) != (wanted[group][1], peers_secret(wanted[group][0])):
