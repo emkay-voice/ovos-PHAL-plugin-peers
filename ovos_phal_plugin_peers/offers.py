@@ -160,6 +160,21 @@ PRESETS = {
         "groups": ["read"],
         "probe": "ovos.netscan.internet.get",
     },
+    # picture instructions (LEGO, IKEA), emkay-voice/ovos-skill-build-buddy
+    # house.py: a web page may not read the makers' sites, the house can. The
+    # Emkay keeps its build and its place in it; the house only finds the
+    # instructions and draws the pages, sent in parts a data channel takes.
+    # The skill answers only where it can, so in a browser this is borrowed
+    "ovos.build_buddy": {
+        "ns": "ovos.build_buddy",
+        "title": "Building instructions",
+        "plugin": "ovos-skill-build-buddy.emkay-voice",
+        "requests": {"read": ["ovos.build_buddy.source.find", "ovos.build_buddy.source.open",
+                              "ovos.build_buddy.source.page"]},
+        "events": [],
+        "groups": ["read"],
+        "timeout": 90,
+    },
     # spoken messages between the devices, emkay-voice/ovos-skill-intercom
     # (SPEC.md 2.4): addressed - sent to a named device, a room or everyone,
     # not lent by one. Offered by every device where the intercom answers
