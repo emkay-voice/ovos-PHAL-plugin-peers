@@ -177,6 +177,19 @@ PRESETS = {
         "groups": ["read"],
         "timeout": 90,
     },
+    # what is on the radio, emkay-voice/ovos-skill-radio: a web page may not read
+    # the broadcasters' guides, the house can. Stations and programmes only, a few
+    # stations at a time. The skill answers only outside a browser, so there this
+    # is borrowed. The first question may have to read a week from the source
+    "ovos.radio.guide": {
+        "ns": "ovos.radio.guide",
+        "title": "The radio guide",
+        "plugin": "ovos-skill-radio.emkay-voice",
+        "requests": {"read": ["ovos.radio.guide.stations", "ovos.radio.guide.programmes"]},
+        "events": [],
+        "groups": ["read"],
+        "timeout": 60,
+    },
     # spoken messages between the devices, emkay-voice/ovos-skill-intercom
     # (SPEC.md 2.4): addressed - sent to a named device, a room or everyone,
     # not lent by one. Offered by every device where the intercom answers
