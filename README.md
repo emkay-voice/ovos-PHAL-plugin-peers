@@ -118,24 +118,45 @@ that doesn't know the fold yet shows it all as one page.
 
 ## Configuration
 
-In mycroft.conf under `PHAL.ovos-PHAL-plugin-peers`:
-
-| key | default | |
-|---|---|---|
-| `offer` | `[]` | what this device lends: presets (`"ovos.home"`) or the `ns` of a custom offer |
-| `offer_groups` | preset's | `{"ovos.home": ["read", "control"]}`: what the others may do with it |
-| `custom_offers` | `[]` | `{"ns", "title", "requests": {"read": [...], "control": [...]}, "events": [...]}` |
-| `borrow` | all | `{"ovos.home": {"enabled": true, "from": null}}` |
-| `interval` | `30` | seconds between looks at the groups' storage (2 while connecting) |
-| `timeout` | `5` | seconds a request may take on the lending device |
-| `room` | `""` | the room this device stands in (`"kitchen"`), so a message can be sent to the room |
-
 Emkay Home with the home lends it with `"offer": ["ovos.home"]`. A device
 with `ovos-PHAL-plugin-home` installed has its own home and borrows none.
 
 The house's secret is kept in the plugin's own state file
 (`~/.local/state/ovos-peers/state.json`, readable only by the user), never in
 mycroft.conf.
+
+## Without the control panel
+
+The settings are in `~/.config/mycroft/mycroft.conf`, under `PHAL` → `ovos-PHAL-plugin-peers`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `offer` | `[]` | What this device lends: presets (`"ovos.home"`) or the `ns` of a custom offer |
+| `offer_groups` | `"the preset's"` | What the others may do with it: `{"ovos.home": ["read", "control"]}` |
+| `custom_offers` | `[]` | `{"ns", "title", "requests": {"read": [...], "control": [...]}, "events": [...]}` |
+| `borrow` | `{}` | What it borrows, and from whom: `{"ovos.home": {"enabled": true, "from": null}}`. `{}`: all that is lent |
+| `interval` | `30` | Seconds between looks at the groups' storage, 10–3600 (2 while connecting) |
+| `timeout` | `5` | Seconds a request may take on the lending device, 1–60 |
+| `room` | `""` | The room this device stands in (`"kitchen"`), so a message can be sent to the room |
+| `enabled` | `true` | The plugin itself. `false` turns it off |
+
+For example, a house that lends its lamps, standing in the hall:
+
+```json
+{
+  "PHAL": {
+    "ovos-PHAL-plugin-peers": {
+      "offer": [
+        "ovos.home"
+      ],
+      "room": "hall"
+    }
+  }
+}
+```
+
+If `mycroft.conf` already has a `PHAL` part, put the plugin's part inside it. Restart OpenVoiceOS
+afterwards.
 
 ## Install
 
