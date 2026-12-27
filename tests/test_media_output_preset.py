@@ -4,7 +4,8 @@ from ovos_phal_plugin_peers import offers as O
 
 def test_the_speakers_can_be_lent():
     out = O.clean("ovos.media.output")
-    assert out["requests"]["read"] == ["ovos.media.output.get", "ovos.media.output.state"]
+    assert out["requests"]["read"][:2] == ["ovos.media.output.get", "ovos.media.output.state"]
+    assert "ovos.media.output.channels" in out["requests"]["read"]
     assert "ovos.media.output.play" in out["requests"]["control"]
     assert out["requests"]["admin"] == []
     assert out["events"] == ["ovos.media.output.changed"]
