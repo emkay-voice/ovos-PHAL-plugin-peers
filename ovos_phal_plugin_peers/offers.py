@@ -190,6 +190,15 @@ PRESETS = {
         "groups": ["read"],
         "timeout": 60,
     },
+    "ovos.tv.guide": {
+        "ns": "ovos.tv.guide",
+        "title": "The television's channels and guide",
+        "plugin": "ovos-skill-tv.emkay-voice",
+        "requests": {"read": ["ovos.tv.guide.channels", "ovos.tv.guide.programmes", "ovos.tv.guide.listed"]},
+        "events": [],
+        "groups": ["read"],
+        "timeout": 60,
+    },
     # spoken messages between the devices, emkay-voice/ovos-skill-intercom
     # (SPEC.md 2.4): addressed - sent to a named device, a room or everyone,
     # not lent by one. Offered by every device where the intercom answers
