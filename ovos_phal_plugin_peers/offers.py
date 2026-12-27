@@ -87,7 +87,8 @@ PRESETS = {
         "requests": {
             "read": ["ovos.media.output.get", "ovos.media.output.state"],
             "control": ["ovos.media.output.play", "ovos.media.output.pause", "ovos.media.output.resume",
-                        "ovos.media.output.stop", "ovos.media.output.volume"],
+                        "ovos.media.output.stop", "ovos.media.output.volume",
+                        "ovos.media.output.power", "ovos.media.output.source"],
         },
         "events": ["ovos.media.output.changed"],
         "groups": ["read", "control"],
