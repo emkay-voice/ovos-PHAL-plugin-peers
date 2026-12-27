@@ -85,7 +85,8 @@ PRESETS = {
         "title": "The house's speakers",
         "plugin": "ovos-PHAL-plugin-media-output",
         "requests": {
-            "read": ["ovos.media.output.get", "ovos.media.output.state"],
+            "read": ["ovos.media.output.get", "ovos.media.output.state", "ovos.media.output.channels",
+                     "ovos.media.output.library"],
             "control": ["ovos.media.output.play", "ovos.media.output.pause", "ovos.media.output.resume",
                         "ovos.media.output.stop", "ovos.media.output.volume",
                         "ovos.media.output.power", "ovos.media.output.source"],
