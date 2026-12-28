@@ -199,6 +199,18 @@ PRESETS = {
         "groups": ["read"],
         "timeout": 60,
     },
+    # who uses the house, emkay-voice/ovos-people-plugin: so "it's Emma now" is
+    # understood on a device that thinks for itself too. It gets the names, and
+    # only says who is at itself; the house keeps the list, and only the house
+    # changes it. A namespace of its own: the device has the plugin as well
+    "ovos.people.house": {
+        "ns": "ovos.people.house",
+        "title": "The people of the house",
+        "plugin": "ovos-people-plugin",
+        "requests": {"read": ["ovos.people.house.get"], "control": ["ovos.people.house.here.set"]},
+        "events": ["ovos.people.house.changed"],
+        "groups": ["read", "control"],
+    },
     # spoken messages between the devices, emkay-voice/ovos-skill-intercom
     # (SPEC.md 2.4): addressed - sent to a named device, a room or everyone,
     # not lent by one. Offered by every device where the intercom answers
