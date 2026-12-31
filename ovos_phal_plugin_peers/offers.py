@@ -202,13 +202,13 @@ PRESETS = {
     # who uses the house, emkay-voice/ovos-people-plugin: so "it's Emma now" is
     # understood on a device that thinks for itself too. It gets the names, and
     # only says who is at itself, and has the house judge three pictures tapped
-    # there; the house keeps the list, and only the house
+    # there, or asks it to remember somebody new; the house keeps the list, and only the house
     # changes it. A namespace of its own: the device has the plugin as well
     "ovos.people.house": {
         "ns": "ovos.people.house",
         "title": "The people of the house",
         "plugin": "ovos-people-plugin",
-        "requests": {"read": ["ovos.people.house.get"], "control": ["ovos.people.house.here.set", "ovos.people.house.confirm"]},
+        "requests": {"read": ["ovos.people.house.get"], "control": ["ovos.people.house.here.set", "ovos.people.house.confirm", "ovos.people.house.add"]},
         "events": ["ovos.people.house.changed"],
         "groups": ["read", "control"],
     },
