@@ -4,7 +4,7 @@ from ovos_phal_plugin_peers import offers as O
 
 def test_a_device_asks_who_there_is_and_says_who_is_at_it():
     out = O.clean("ovos.people.house")
-    assert O.request_types(out) == ["ovos.people.house.get", "ovos.people.house.here.set", "ovos.people.house.confirm"]
+    assert O.request_types(out) == ["ovos.people.house.get", "ovos.people.house.here.set", "ovos.people.house.confirm", "ovos.people.house.add"]
     assert out["events"] == ["ovos.people.house.changed"] and not out["opt_in"]
 
 
